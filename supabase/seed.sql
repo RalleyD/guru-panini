@@ -94,10 +94,10 @@ begin
   -- Feedback entries: every source and status.
 
   insert into public.feedback_entries (owner_id, created_at, project_id, version, source, person, tag, body, status) values
-    ('de000000-0000-4000-8000-000000000001', now() - interval '1 day', 'de000000-0000-4000-8000-000000000301', 'v1', 'reviewer', 'Demo Translator Two', 'terminology', 'Placeholder reviewer feedback: check a demo term.', 'open'),
-    ('de000000-0000-4000-8000-000000000001', now() - interval '2 days', 'de000000-0000-4000-8000-000000000301', 'v1', 'reviewer', 'Demo Translator Two', 'style', 'Placeholder reviewer feedback: shorten a demo heading.', 'applied'),
-    ('de000000-0000-4000-8000-000000000001', now() - interval '3 days', 'de000000-0000-4000-8000-000000000302', 'v1', 'client', 'Demo Contact Two', 'formatting', 'Placeholder client feedback: keep the demo table layout.', 'open'),
-    ('de000000-0000-4000-8000-000000000001', now() - interval '5 days', 'de000000-0000-4000-8000-000000000302', 'v1', 'client', 'Demo Contact Two', 'terminology', 'Placeholder client feedback: use the demo glossary term.', 'applied'),
+    ('de000000-0000-4000-8000-000000000001', now() - interval '1 day', 'de000000-0000-4000-8000-000000000301', 'Draft 1', 'reviewer', 'Demo Translator Two', 'Terminology', 'Placeholder reviewer feedback: check a demo term.', 'open'),
+    ('de000000-0000-4000-8000-000000000001', now() - interval '2 days', 'de000000-0000-4000-8000-000000000301', 'Draft 1', 'reviewer', 'Demo Translator Two', 'Style', 'Placeholder reviewer feedback: shorten a demo heading.', 'applied'),
+    ('de000000-0000-4000-8000-000000000001', now() - interval '3 days', 'de000000-0000-4000-8000-000000000302', 'Draft 1', 'client', 'Demo Contact Two', 'Formatting', 'Placeholder client feedback: keep the demo table layout.', 'open'),
+    ('de000000-0000-4000-8000-000000000001', now() - interval '5 days', 'de000000-0000-4000-8000-000000000302', 'Draft 1', 'client', 'Demo Contact Two', 'Terminology', 'Placeholder client feedback: use the demo glossary term.', 'applied'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '4 days', 'de000000-0000-4000-8000-000000000304', null, 'client', null, null, 'Placeholder client feedback without a version, person or tag.', 'open');
 
   -- Project steps. Demo lease agreement: draft done and two free-form steps.
