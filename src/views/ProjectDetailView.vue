@@ -4,6 +4,7 @@ import { computed, nextTick, ref } from "vue";
 import { useRoute } from "vue-router";
 import { z } from "zod";
 import ArchiveControl from "../components/ArchiveControl.vue";
+import FeedbackLog from "../components/FeedbackLog.vue";
 import {
 	type AllocationForm,
 	allocationFormSchema,
@@ -14,6 +15,7 @@ import {
 import { archiveRow } from "../lib/archive";
 import { longPairLabel, shortPairLabel } from "../lib/clients";
 import { composeUrl, newTabAttrs } from "../lib/email";
+import { feedbackColumns, feedbackCounts } from "../lib/feedback";
 import {
 	columnChipClasses,
 	documentTypeChipClasses,
@@ -36,7 +38,7 @@ function projectQuery(id: string) {
 	return supabase
 		.from("projects")
 		.select(
-			`id, title, archived_at, source_language, target_language, document_type, word_count, due_date, notes, client:clients (id, name, contact_name, contact_email, has_glossary, archived_at), allocations (${allocationColumns}), project_steps (${stepColumns}), feedback_entries (status)`,
+			`id, title, archived_at, source_language, target_language, document_type, word_count, due_date, notes, client:clients (id, name, contact_name, contact_email, has_glossary, archived_at), allocations (${allocationColumns}), project_steps (${stepColumns}), feedback_entries (${feedbackColumns})`,
 		)
 		.eq("id", id)
 		.maybeSingle();
@@ -169,9 +171,7 @@ const stepRows = computed((): StepRow[] => {
 });
 
 const openFeedback = computed(
-	() =>
-		project.value?.feedback_entries.filter((entry) => entry.status === "open")
-			.length ?? 0,
+	() => feedbackCounts(project.value?.feedback_entries ?? []).open,
 );
 
 const team = computed(() => sortTeam(project.value?.allocations ?? []));
@@ -480,13 +480,19 @@ async function archiveProject(): Promise<boolean> {
 				</div>
 				<div class="project-now-column">
 					<h2 class="h3">Needs attention</h2>
-					<p v-if="openFeedback > 0" class="project-attention">
-						{{ openFeedback }} open feedback {{ openFeedback === 1 ? "point" : "points" }}
-					</p>
+					<div v-if="openFeedback > 0" class="project-attention">
+						<span>{{ openFeedback }} open feedback {{ openFeedback === 1 ? "point" : "points" }}</span>
+						<!-- Custom, so the link to this page's own section gets no aria-current. -->
+						<RouterLink v-slot="{ href, navigate }" :to="{ hash: '#feedback' }" custom>
+							<a :href="href" class="project-attention-link" @click="navigate">See feedback</a>
+						</RouterLink>
+					</div>
 					<p v-else class="project-nothing">Nothing needs attention.</p>
 				</div>
 			</div>
 		</section>
+
+		<FeedbackLog v-model:entries="project.feedback_entries" :project-id="id" />
 
 		<div class="project-cards">
 			<section id="team" ref="teamSection" aria-labelledby="project-team-h" class="card project-card">
@@ -873,11 +879,30 @@ async function archiveProject(): Promise<boolean> {
 }
 
 .project-attention {
-	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 12px;
 	padding: 12px 14px;
 	border-radius: 12px;
 	background: var(--color-attention-tint);
 	color: var(--color-attention-ink);
+}
+
+.project-attention > span {
+	flex: 1 1 200px;
+	min-width: 0;
+}
+
+.project-attention-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--touch-target);
+	color: var(--color-attention-ink);
+	font-size: 13px;
+	font-weight: 500;
+	text-decoration: underline;
 }
 
 .project-nothing {

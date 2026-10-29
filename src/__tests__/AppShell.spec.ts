@@ -158,11 +158,13 @@ describe("AppShell", () => {
 		for (const nav of navs) {
 			const links = nav.findAll("a");
 			expect(links.map((a) => a.text())).toEqual([
+				"Feedback log",
 				"Who is on this",
 				"Details",
 				"Notes",
 			]);
 			expect(links.map((a) => a.attributes("href"))).toEqual([
+				`${path}#feedback`,
 				`${path}#team`,
 				`${path}#details`,
 				`${path}#notes`,
@@ -180,6 +182,7 @@ describe("AppShell", () => {
 		await flushPromises();
 		const target = document.createElement("section");
 		target.id = "details";
+		target.style.scrollMarginTop = "72px";
 		document.body.append(target);
 		vi.mocked(window.scrollTo).mockClear();
 
@@ -188,6 +191,10 @@ describe("AppShell", () => {
 
 		expect(router.currentRoute.value.fullPath).toBe(`${path}#details`);
 		expect(window.scrollTo).toHaveBeenCalledTimes(1);
+		// jsdom lays nothing out, so the target is at 0 and the scroll stops its margin above it.
+		expect(window.scrollTo).toHaveBeenCalledWith(
+			expect.objectContaining({ top: -72 }),
+		);
 		target.remove();
 	});
 
