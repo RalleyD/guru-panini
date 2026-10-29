@@ -23,6 +23,16 @@
 	--color-nav-ink: #434a5e;
 	--color-neutral-tint: #e6e8ee;
 
+	--color-bar-legal: #d9d1f2;
+	--color-bar-legal-ink: #2e2556;
+	--color-bar-technical: #c5e8e4;
+	--color-bar-technical-ink: #123f3d;
+	--color-bar-real-estate: #cfe0f6;
+	--color-bar-real-estate-ink: #1d3f66;
+	--color-bar-business: #dadde6;
+	--color-bar-business-ink: #2b3042;
+	--color-bar-proposed-border: #6f9dd0;
+
 	--font-heading: "Newsreader", Georgia, serif;
 	--font-body: "Inter", system-ui, sans-serif;
 	--text-h1: 40px;

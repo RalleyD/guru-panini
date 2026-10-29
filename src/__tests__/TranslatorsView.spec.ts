@@ -21,13 +21,24 @@ vi.mock("../lib/supabase", () => ({
 function allocation(
 	project_id: string,
 	end_date: string,
-	options: { proposed?: boolean; archived?: boolean } = {},
+	options: {
+		start?: string;
+		role?: "translator" | "reviewer";
+		proposed?: boolean;
+		archived?: boolean;
+		title?: string;
+		type?: string;
+	} = {},
 ) {
 	return {
 		project_id,
+		role: options.role ?? "translator",
+		start_date: options.start ?? "2026-10-01",
 		end_date,
 		is_proposed: options.proposed ?? false,
 		projects: {
+			title: options.title ?? `Demo ${project_id}`,
+			document_type: options.type ?? "legal",
 			archived_at: options.archived ? "2026-10-01T00:00:00Z" : null,
 		},
 	};
@@ -146,7 +157,7 @@ describe("TranslatorsView", () => {
 
 		expect(db.from).toHaveBeenCalledWith("translators");
 		expect(db.select).toHaveBeenCalledWith(
-			"id, name, language_pairs, specialisms, availability, allocations (project_id, end_date, is_proposed, projects (archived_at))",
+			"id, name, language_pairs, specialisms, availability, allocations (project_id, role, start_date, end_date, is_proposed, projects (title, document_type, archived_at))",
 		);
 		expect(db.is).toHaveBeenCalledWith("archived_at", null);
 		expect(db.order).toHaveBeenCalledWith("name");
@@ -407,6 +418,281 @@ describe("TranslatorsView", () => {
 				"Your changes were not saved. Nothing was lost. Try again.",
 			);
 			expect(wrapper.find('[role="status"]').exists()).toBe(false);
+		});
+	});
+
+	describe("allocation timeline", () => {
+		const fay = translator("f", "Fay Foxtrot", {
+			allocations: [
+				allocation("q1", "2026-11-09", {
+					start: "2026-11-02",
+					proposed: true,
+					title: "Demo quarterly report",
+					type: "business",
+				}),
+				allocation("q2", "2026-10-30", {
+					start: "2026-10-27",
+					title: "Demo pump manual",
+					type: "technical",
+				}),
+				allocation("q3", "2026-10-29", {
+					start: "2026-10-28",
+					role: "reviewer",
+					title: "Demo lease",
+					type: "real_estate",
+				}),
+				allocation("q4", "2026-11-06", {
+					start: "2026-11-02",
+					role: "reviewer",
+					proposed: true,
+					title: "Demo FAQ",
+					type: "other",
+				}),
+				allocation("q5", "2026-11-06", {
+					start: "2026-10-26",
+					title: "Demo price list",
+					archived: true,
+				}),
+				allocation("q6", "2026-11-01", {
+					start: "2026-10-31",
+					title: "Demo weekend job",
+				}),
+			],
+		});
+
+		function timeline(wrapper: Awaited<ReturnType<typeof mountTranslators>>) {
+			return wrapper.find("#allocation");
+		}
+
+		function rows(wrapper: Awaited<ReturnType<typeof mountTranslators>>) {
+			return timeline(wrapper).findAll(".allocation-person");
+		}
+
+		it("follows the people section with its heading and window line", async () => {
+			const wrapper = await mountTranslators();
+			const section = timeline(wrapper);
+
+			expect(section.element.tagName).toBe("SECTION");
+			expect(section.classes()).toContain("card");
+			expect(
+				section.element.previousElementSibling?.getAttribute("aria-label"),
+			).toBe("People");
+			const heading = section.find("h2");
+			expect(heading.text()).toBe("Allocation, next two weeks");
+			expect(heading.classes()).toContain("h2");
+			expect(section.attributes("aria-labelledby")).toBe(
+				heading.attributes("id"),
+			);
+			expect(section.find("p").text()).toBe(
+				"26 Oct to 6 Nov, working days. The dashed bar is a proposal, not yet confirmed.",
+			);
+		});
+
+		it("heads the grid with the ten working days, hidden from screen readers", async () => {
+			const wrapper = await mountTranslators();
+			const header = timeline(wrapper).find('[aria-hidden="true"]');
+
+			expect(
+				header
+					.findAll(".allocation-day")
+					.map((day) => day.findAll("div").map((part) => part.text())),
+			).toEqual([
+				["Mon", "26 Oct"],
+				["Tue", "27"],
+				["Wed", "28"],
+				["Thu", "29"],
+				["Fri", "30"],
+				["Mon", "2 Nov"],
+				["Tue", "3"],
+				["Wed", "4"],
+				["Thu", "5"],
+				["Fri", "6"],
+			]);
+			expect(header.find(".allocation-day-label").exists()).toBe(true);
+		});
+
+		it("lets the sideways-scrolling box be focused and named", async () => {
+			const wrapper = await mountTranslators();
+			const box = timeline(wrapper).find(".allocation-scroll");
+
+			expect(box.attributes("tabindex")).toBe("0");
+			expect(box.attributes("role")).toBe("region");
+			expect(box.attributes("aria-label")).toBe("Allocation timeline");
+		});
+
+		it("lists one row per translator in card order with full names and card avatar colours", async () => {
+			const wrapper = await mountTranslators();
+			const list = timeline(wrapper).find("ul");
+
+			expect(list.element.children).toHaveLength(5);
+			expect(
+				rows(wrapper).map((row) => ({
+					name: row.find(".allocation-name").text(),
+					avatar: row.find(".allocation-avatar").text(),
+					colour: row.find(".allocation-avatar").classes()[1],
+				})),
+			).toEqual([
+				{
+					name: "Anna Alpha",
+					avatar: "AA",
+					colour: "translators-avatar-lavender",
+				},
+				{ name: "Bram", avatar: "B", colour: "translators-avatar-duck" },
+				{
+					name: "Cleo de Vries",
+					avatar: "CV",
+					colour: "translators-avatar-blue",
+				},
+				{
+					name: "Dirk Delta",
+					avatar: "DD",
+					colour: "translators-avatar-neutral",
+				},
+				{
+					name: "Eva Echo",
+					avatar: "EE",
+					colour: "translators-avatar-lavender",
+				},
+			]);
+			expect(
+				rows(wrapper)[0].find(".allocation-avatar").attributes("aria-hidden"),
+			).toBe("true");
+			// Anna's archived project is not drawn; Cleo, Dirk and Eva have empty rows.
+			expect(rows(wrapper).map((row) => row.findAll("li").length)).toEqual([
+				5, 1, 0, 0, 0,
+			]);
+		});
+
+		it("draws each bar as a list item with its label, hidden type and full dates", async () => {
+			loads([fay]);
+			const wrapper = await mountTranslators();
+			const bars = rows(wrapper)[0].findAll("li");
+
+			expect(rows(wrapper)[0].find("ul").exists()).toBe(true);
+			expect(bars.map((bar) => bar.text())).toEqual([
+				"Demo pump manual, Technical, 27 Oct to 30 Oct",
+				"Review: Demo lease, Real estate, 28 Oct to 29 Oct",
+				"Proposed: Demo quarterly report, Business, 2 Nov to 9 Nov",
+				"Proposed review: Demo FAQ, Other, 2 Nov to 6 Nov",
+			]);
+			expect(bars[2].find(".sr-only").text()).toBe(
+				", Business, 2 Nov to 9 Nov",
+			);
+			for (const bar of bars) {
+				expect(bar.find("a, button").exists()).toBe(false);
+			}
+			expect(wrapper.text()).not.toContain("Demo price list");
+			expect(wrapper.text()).not.toContain("Demo weekend job");
+		});
+
+		it("places, colours and stacks the bars", async () => {
+			loads([fay]);
+			const wrapper = await mountTranslators();
+			const bars = rows(wrapper)[0].findAll("li");
+
+			expect(
+				bars.map((bar) => ({
+					classes: bar.classes(),
+					column: (bar.element as HTMLElement).style.gridColumn,
+					row: (bar.element as HTMLElement).style.gridRow,
+				})),
+			).toEqual([
+				{
+					classes: ["allocation-bar", "allocation-bar-technical"],
+					column: "2 / 6",
+					row: "1",
+				},
+				{
+					classes: ["allocation-bar", "allocation-bar-real-estate"],
+					column: "3 / 5",
+					row: "2",
+				},
+				{
+					classes: [
+						"allocation-bar",
+						"allocation-bar-business",
+						"allocation-bar-proposed",
+					],
+					column: "6 / 11",
+					row: "1",
+				},
+				{
+					classes: [
+						"allocation-bar",
+						"allocation-bar-business",
+						"allocation-bar-proposed",
+					],
+					column: "6 / 11",
+					row: "2",
+				},
+			]);
+		});
+
+		it("shows the legend and no empty line when something is allocated", async () => {
+			const wrapper = await mountTranslators();
+			const legend = timeline(wrapper).find(".allocation-legend");
+
+			expect(legend.findAll("li").map((item) => item.text())).toEqual([
+				"Legal",
+				"Technical",
+				"Real estate",
+				"Business and other",
+			]);
+			expect(
+				legend
+					.findAll(".allocation-swatch")
+					.map((swatch) => swatch.classes()[1]),
+			).toEqual([
+				"allocation-bar-legal",
+				"allocation-bar-technical",
+				"allocation-bar-real-estate",
+				"allocation-bar-business",
+			]);
+			expect(timeline(wrapper).text()).not.toContain(
+				"Nothing is allocated in these two weeks.",
+			);
+		});
+
+		it("says nothing is allocated above the legend when no translator has a bar", async () => {
+			loads([cleo, dirk, eva]);
+			const wrapper = await mountTranslators();
+			const empty = timeline(wrapper)
+				.findAll("p")
+				.find((p) => p.text() === "Nothing is allocated in these two weeks.");
+
+			expect(empty?.element.nextElementSibling?.classList).toContain(
+				"allocation-legend",
+			);
+			expect(rows(wrapper)).toHaveLength(3);
+		});
+
+		it("keeps the load count, which counts confirmed allocations only", async () => {
+			const wrapper = await mountTranslators();
+
+			expect(
+				cardFor(wrapper, "Anna Alpha").find(".translators-load").text(),
+			).toBe("2 projects");
+		});
+
+		it("does not show while loading, on a load error or with no translators", async () => {
+			db.order.mockReturnValueOnce(new Promise(() => {}));
+			const pending = await mountTranslators();
+			expect(timeline(pending).exists()).toBe(false);
+			pending.unmount();
+
+			db.order.mockResolvedValueOnce({
+				data: null,
+				error: { message: "down" },
+			});
+			const failed = await mountTranslators();
+			expect(timeline(failed).exists()).toBe(false);
+			expect(failed.findAll(".card")).toHaveLength(1);
+			failed.unmount();
+
+			loads([]);
+			const empty = await mountTranslators();
+			expect(timeline(empty).exists()).toBe(false);
+			expect(empty.findAll(".card")).toHaveLength(1);
 		});
 	});
 

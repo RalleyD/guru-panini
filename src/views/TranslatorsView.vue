@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { QueryData } from "@supabase/supabase-js";
-import { nextTick, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import ArchiveControl from "../components/ArchiveControl.vue";
+import { rangeText, timelineBars, timelineWindow } from "../lib/allocations";
 import { archiveRow } from "../lib/archive";
+import { type DocumentType, documentTypeLabels } from "../lib/projects";
 import { supabase } from "../lib/supabase";
 import {
 	activeProjectCount,
@@ -17,7 +19,7 @@ function translatorsQuery() {
 	return supabase
 		.from("translators")
 		.select(
-			"id, name, language_pairs, specialisms, availability, allocations (project_id, end_date, is_proposed, projects (archived_at))",
+			"id, name, language_pairs, specialisms, availability, allocations (project_id, role, start_date, end_date, is_proposed, projects (title, document_type, archived_at))",
 		)
 		.is("archived_at", null)
 		.order("name");
@@ -38,6 +40,7 @@ const today = [
 	String(now.getMonth() + 1).padStart(2, "0"),
 	String(now.getDate()).padStart(2, "0"),
 ].join("-");
+const days = timelineWindow(today);
 
 async function load() {
 	loading.value = true;
@@ -73,6 +76,29 @@ const avatarColours = ["lavender", "duck", "blue", "neutral"];
 function avatarClass(index: number): string {
 	return `translators-avatar-${avatarColours[index % avatarColours.length]}`;
 }
+
+const timeline = computed(() =>
+	translators.value.map((translator) => ({
+		translator,
+		bars: timelineBars(days, translator.allocations),
+	})),
+);
+
+// Business and other share the grey; the wireframe has no colour for other.
+const barColours: Record<DocumentType, string> = {
+	legal: "legal",
+	technical: "technical",
+	real_estate: "real-estate",
+	business: "business",
+	other: "business",
+};
+
+const legend = [
+	{ colour: "legal", label: "Legal" },
+	{ colour: "technical", label: "Technical" },
+	{ colour: "real-estate", label: "Real estate" },
+	{ colour: "business", label: "Business and other" },
+];
 </script>
 
 <template>
@@ -150,6 +176,65 @@ function avatarClass(index: number): string {
 			</div>
 		</article>
 		<RouterLink to="/translators/new" class="translators-add">Add a translator</RouterLink>
+	</section>
+
+	<section
+		v-if="!loading && !loadFailed && translators.length > 0"
+		id="allocation"
+		aria-labelledby="allocation-heading"
+		class="card allocation"
+	>
+		<div>
+			<h2 id="allocation-heading" class="h2">Allocation, next two weeks</h2>
+			<p class="allocation-muted">
+				{{ rangeText(days[0].date, days[days.length - 1].date) }}, working days. The dashed bar is a proposal, not yet confirmed.
+			</p>
+		</div>
+		<div class="allocation-scroll" role="region" aria-label="Allocation timeline" tabindex="0">
+			<div class="allocation-grid">
+				<div class="allocation-row" aria-hidden="true">
+					<div class="allocation-who"></div>
+					<div class="allocation-columns">
+						<div v-for="day in days" :key="day.date" class="allocation-day">
+							<div>{{ day.weekday }}</div>
+							<div class="allocation-day-label">{{ day.label }}</div>
+						</div>
+					</div>
+				</div>
+				<ul class="allocation-list">
+					<li
+						v-for="({ translator, bars }, index) in timeline"
+						:key="translator.id"
+						class="allocation-row allocation-person"
+					>
+						<div class="allocation-who">
+							<span class="allocation-avatar" :class="avatarClass(index)" aria-hidden="true">
+								{{ initials(translator.name) }}
+							</span>
+							<span class="allocation-name">{{ translator.name }}</span>
+						</div>
+						<ul class="allocation-list allocation-columns allocation-bars">
+							<li
+								v-for="(bar, barIndex) in bars"
+								:key="barIndex"
+								class="allocation-bar"
+								:class="[`allocation-bar-${barColours[bar.documentType]}`, { 'allocation-bar-proposed': bar.proposed }]"
+								:style="{ gridColumn: `${bar.start} / ${bar.end + 1}`, gridRow: bar.lane }"
+							>{{ bar.label }}<span class="sr-only">, {{ documentTypeLabels[bar.documentType] }}, {{ rangeText(bar.startDate, bar.endDate) }}</span></li>
+						</ul>
+					</li>
+				</ul>
+			</div>
+		</div>
+		<p v-if="timeline.every((row) => row.bars.length === 0)" class="allocation-muted">
+			Nothing is allocated in these two weeks.
+		</p>
+		<ul class="allocation-list allocation-legend">
+			<li v-for="item in legend" :key="item.colour" class="allocation-legend-item">
+				<span class="allocation-swatch" :class="`allocation-bar-${item.colour}`" aria-hidden="true"></span>
+				{{ item.label }}
+			</li>
+		</ul>
 	</section>
 </template>
 
@@ -323,5 +408,158 @@ function avatarClass(index: number): string {
 	font-size: 14px;
 	font-weight: 500;
 	text-align: center;
+}
+
+.allocation {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+
+.allocation-muted {
+	margin: 4px 0 0;
+	color: var(--color-muted);
+	font-size: 13px;
+}
+
+/* Relative, so the bars' visually hidden text stays inside the scroll box. */
+.allocation-scroll {
+	position: relative;
+	overflow-x: auto;
+}
+
+.allocation-grid {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 820px;
+}
+
+.allocation-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.allocation-row {
+	display: flex;
+	align-items: flex-end;
+	gap: 16px;
+}
+
+.allocation-person {
+	align-items: center;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--color-line);
+}
+
+.allocation-who {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+	width: 160px;
+}
+
+.allocation-avatar {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	font-size: 10px;
+	font-weight: 600;
+}
+
+.allocation-name {
+	min-width: 0;
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+
+.allocation-columns {
+	display: grid;
+	flex: 1 1 auto;
+	grid-template-columns: repeat(10, minmax(0, 1fr));
+	gap: 6px;
+	min-width: 0;
+}
+
+.allocation-bars {
+	grid-auto-rows: 30px;
+}
+
+.allocation-day {
+	padding-bottom: 6px;
+	border-bottom: 1px solid var(--color-line);
+	color: var(--color-muted);
+	font-size: 12px;
+	text-align: center;
+}
+
+.allocation-day-label {
+	color: var(--color-nav-ink);
+	font-weight: 600;
+}
+
+.allocation-bar {
+	box-sizing: border-box;
+	padding: 0 10px;
+	border: 1.5px solid transparent;
+	border-radius: 8px;
+	overflow: hidden;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 27px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.allocation-bar-legal {
+	background: var(--color-bar-legal);
+	color: var(--color-bar-legal-ink);
+}
+
+.allocation-bar-technical {
+	background: var(--color-bar-technical);
+	color: var(--color-bar-technical-ink);
+}
+
+.allocation-bar-real-estate {
+	background: var(--color-bar-real-estate);
+	color: var(--color-bar-real-estate-ink);
+}
+
+.allocation-bar-business {
+	background: var(--color-bar-business);
+	color: var(--color-bar-business-ink);
+}
+
+.allocation-bar.allocation-bar-proposed {
+	border: 1.5px dashed var(--color-bar-proposed-border);
+	background: var(--color-surface);
+}
+
+.allocation-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	color: var(--color-muted);
+	font-size: 12px;
+}
+
+.allocation-legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.allocation-swatch {
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
 }
 </style>
