@@ -96,6 +96,10 @@ page updates that ref after a save. Pages are in `src/views/`; Project detail is
   search rules (`projectGroup`, `projectFilterLabels`, `searchProjects`); the per-project follow-up
   check shared by the Clients page and the Projects list is `isProjectFollowUpDue` in
   `src/lib/clients.ts`.
+- The Feedback log's rules (`feedbackColumns`, the source and status labels, `feedbackCounts`,
+  `filterFeedback`, `feedbackFormSchema`) are in `src/lib/feedback.ts`; the section is
+  `src/components/FeedbackLog.vue`, which saves entries itself and takes them from Project detail
+  as `v-model:entries`, so Needs attention follows its saves.
 - `AppShell.vue` renders a route's `meta.sections` (`{ label, hash }[]`, typed in
   `src/router/index.ts`) as the sidebar "This project" links and, below 900 px, the phone chips
   under the top bar. Routes without `sections` show neither.

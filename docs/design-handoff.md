@@ -167,8 +167,19 @@ milestone steps "Draft finished", "Review finished", "Client feedback dealt with
 then any free-form steps (by due date, undated last) with a "By <date>" line; free-form steps are
 shown and can be ticked but there is no control to add, edit or delete them yet. Ticking saves at
 once; a failed save puts the checkbox back and says "Your changes were not saved. Nothing was lost.
-Try again." Needs attention shows "<n> open feedback point(s)" without a link until the Feedback log
-exists, otherwise "Nothing needs attention." Who is on this lists translators before reviewers,
+Try again." Needs attention shows "<n> open feedback point(s)" with a **See feedback** link to the
+Feedback log, otherwise "Nothing needs attention." The Feedback log card sits between the Now card
+and the three cards. Its filter pills read "All <n>", "Open <n>" and "Applied <n>", counted over all
+of the project's entries, and filter without a new request. The add row is the text field, the
+source (Reviewer or Client, Reviewer first) and **Log**; Log needs some text ("Enter the feedback")
+and saves only the text and the source, as an open entry with no version, person or tag, so it
+shows at the top and the counts and Needs attention update at once. Entries are newest first, each
+with the date ("24 Oct 2026"), then the version, the person and the tag chip only when they are set,
+the source and status chips, the text, and a **Mark as applied** (or **Mark as open**) button that
+saves the status at once; this button is not in the wireframes. With no entries the card says "No
+feedback yet" / "Log comments from a draft here as they come in."; with none matching the filter,
+"Nothing here. Try another filter." A failed save leaves the log as it was, keeps the typed text and
+says "Your changes were not saved. Nothing was lost. Try again." Who is on this lists translators before reviewers,
 each with a role line and the allocation's dates ("Reviewer, proposed · 5 Nov to 6 Nov"), or "No
 translator yet.", then the client contact. At the card's foot, on a project that is not archived, a
 **Change allocation** button (the wireframe's link style) opens an editor in the card; this editor
@@ -186,9 +197,8 @@ says "No translators yet." with an Add translator link. Dates are not edited in 
 add again. Details shows
 Client, Languages, Document type, Words (only when a file gave a count), Glossary ("Supplied by
 client" or "None yet") and Deadline, in place of the wireframe's Subject and Formats. Notes shows the
-project's notes or "No notes yet." The section links (sidebar block and phone chips) are Who is on
-this, Details and Notes; the archive footer is not one of them. There is no Feedback log section
-yet. Below the cards, a quiet footer (not a card) reads "Hide this project from
+project's notes or "No notes yet." The section links (sidebar block and phone chips) are Feedback
+log, Who is on this, Details and Notes; the archive footer is not one of them. Below the cards, a quiet footer (not a card) reads "Hide this project from
 the lists. You can bring it back from the Archived filter." with an **Archive project** button. It asks
 once inline ("Archive “<title>”? Nothing is deleted." with Cancel and Archive; focus moves to Cancel,
 and Cancel puts it back on Archive project), then sets the project's `archived_at` and shows
@@ -477,6 +487,8 @@ Sketch only; the schema is the build's job.
    described under Clients and Translators above, reusing the Project detail footer's line and inline
    question; the owner should review their copy. The controls that add, confirm and remove people on
    Project detail (the Change allocation editor) were not drawn either; they are built as described
+   under Project detail above and await the owner's review. Nor was how a feedback entry goes from
+   Open to Applied: the Feedback log's Mark as applied / Mark as open buttons are built as described
    under Project detail above and await the owner's review.
 3. **Next steps wording.** The wireframe shows two free-form steps; the real list also carries the
    milestone steps (Draft finished, Review finished, Client feedback dealt with, Delivered).
