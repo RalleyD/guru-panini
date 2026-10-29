@@ -2,7 +2,12 @@
 import type { QueryData } from "@supabase/supabase-js";
 import { computed, nextTick, ref } from "vue";
 import ArchiveControl from "../components/ArchiveControl.vue";
-import { rangeText, timelineBars, timelineWindow } from "../lib/allocations";
+import {
+	localDate,
+	rangeText,
+	timelineBars,
+	timelineWindow,
+} from "../lib/allocations";
 import { archiveRow } from "../lib/archive";
 import { type DocumentType, documentTypeLabels } from "../lib/projects";
 import { supabase } from "../lib/supabase";
@@ -34,12 +39,7 @@ const archivedName = ref("");
 const archivedStatus = ref<HTMLElement>();
 
 // Today's local date as YYYY-MM-DD, to compare with allocation end dates.
-const now = new Date();
-const today = [
-	now.getFullYear(),
-	String(now.getMonth() + 1).padStart(2, "0"),
-	String(now.getDate()).padStart(2, "0"),
-].join("-");
+const today = localDate(new Date());
 const days = timelineWindow(today);
 
 async function load() {
