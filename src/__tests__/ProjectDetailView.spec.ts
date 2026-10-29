@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import router from "../router";
 import ProjectDetailView from "../views/ProjectDetailView.vue";
 
@@ -10,7 +10,10 @@ const db = vi.hoisted(() => ({
 	settings: vi.fn(),
 	upsert: vi.fn(),
 	update: vi.fn(),
+	insert: vi.fn(),
+	delete: vi.fn(),
 	single: vi.fn(),
+	translators: vi.fn(),
 }));
 vi.mock("../lib/supabase", () => ({
 	supabase: { auth: { getSession: db.getSession }, from: db.from },
@@ -46,12 +49,14 @@ function allocation(
 	role: "translator" | "reviewer",
 	startDate: string,
 	isProposed = false,
+	endDate = "2026-11-04",
 ) {
 	return {
 		id,
 		role,
 		is_proposed: isProposed,
 		start_date: startDate,
+		end_date: endDate,
 		translator: { name },
 	};
 }
@@ -111,11 +116,16 @@ function project(overrides = {}) {
 // One chain per table: projects is select().eq().maybeSingle(), or
 // update().eq().select().single() to archive; project_steps is
 // upsert().select().single() or update().eq().select().single(); settings is
-// select().maybeSingle(), resolved by db.settings.
+// select().maybeSingle(), resolved by db.settings; allocations is
+// insert().select().single(), update().eq().select().single() or
+// delete().eq().select().single(); translators is select().is().order(),
+// resolved by db.translators.
 const chains = {
 	projects: {} as Record<string, ReturnType<typeof vi.fn>>,
 	project_steps: {} as Record<string, ReturnType<typeof vi.fn>>,
 	settings: {} as Record<string, ReturnType<typeof vi.fn>>,
+	allocations: {} as Record<string, ReturnType<typeof vi.fn>>,
+	translators: {} as Record<string, ReturnType<typeof vi.fn>>,
 };
 
 function mockTables() {
@@ -123,9 +133,13 @@ function mockTables() {
 		const chain: Record<string, ReturnType<typeof vi.fn>> = {
 			select: vi.fn(() => chain),
 			eq: vi.fn(() => chain),
+			is: vi.fn(() => chain),
+			order: db.translators,
 			maybeSingle: name === "settings" ? db.settings : db.maybeSingle,
 			upsert: db.upsert.mockImplementation(() => chain),
 			update: db.update.mockImplementation(() => chain),
+			insert: db.insert.mockImplementation(() => chain),
+			delete: db.delete.mockImplementation(() => chain),
 			single: db.single,
 		};
 		chains[name] = chain;
@@ -202,7 +216,16 @@ describe("ProjectDetailView", () => {
 		});
 		db.upsert.mockReset();
 		db.update.mockReset();
+		db.insert.mockReset();
+		db.delete.mockReset();
 		db.single.mockReset();
+		db.translators.mockReset().mockResolvedValue({
+			data: [
+				{ id: "tr-1", name: "Demo Translator One" },
+				{ id: "tr-3", name: "Demo Translator Three" },
+			],
+			error: null,
+		});
 		mockTables();
 		loads({ data: project(), error: null });
 	});
@@ -215,8 +238,7 @@ describe("ProjectDetailView", () => {
 		expect(columns).toMatch(/^id, title, archived_at, /);
 		for (const part of [
 			"client:clients (",
-			"allocations (",
-			"translator:translators (name)",
+			"allocations (id, role, is_proposed, start_date, end_date, translator:translators (name))",
 			"project_steps (",
 			"feedback_entries (status)",
 		]) {
@@ -529,13 +551,21 @@ describe("ProjectDetailView", () => {
 				role: person.find(".project-person-role").text(),
 			})),
 		).toEqual([
-			{ initials: "DT", name: "Demo Translator Two", role: "Translator" },
+			{
+				initials: "DT",
+				name: "Demo Translator Two",
+				role: "Translator · 20 Oct to 4 Nov",
+			},
 			{
 				initials: "DO",
 				name: "Demo Translator One",
-				role: "Reviewer, proposed",
+				role: "Reviewer, proposed · 25 Oct to 4 Nov",
 			},
-			{ initials: "DL", name: "Demo Reviewer Late", role: "Reviewer" },
+			{
+				initials: "DL",
+				name: "Demo Reviewer Late",
+				role: "Reviewer · 30 Oct to 4 Nov",
+			},
 			{ initials: "DO", name: "Demo Contact One", role: "Client contact" },
 		]);
 		const avatars = team.findAll(".project-avatar");
@@ -660,17 +690,15 @@ describe("ProjectDetailView", () => {
 		expect(wrapper.find("h1").text()).toBe("Demo lease & sale");
 	});
 
-	it("has no feedback log, allocation, cover-mode, assistant or delete UI", async () => {
+	it("has no feedback log, cover-mode, assistant or delete UI", async () => {
 		const wrapper = await mountProject();
 
 		for (const text of [
 			"Feedback log",
-			"Change allocation",
 			"Assisted draft",
 			"Cover mode",
 			"Ask the assistant",
 			"Delete",
-			"Remove",
 		]) {
 			expect(wrapper.text()).not.toContain(text);
 		}
@@ -805,6 +833,520 @@ describe("ProjectDetailView", () => {
 				"Archived. Find it under the Archived filter on Projects.",
 			);
 			expect(footer(wrapper).find("button").exists()).toBe(false);
+		});
+	});
+
+	describe("change allocation", () => {
+		const failedText =
+			"Your changes were not saved. Nothing was lost. Try again.";
+
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(new Date(2026, 9, 29, 12));
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		function team(wrapper: Wrapper) {
+			return wrapper.find("section#team");
+		}
+
+		function button(wrapper: Wrapper, text: string) {
+			return team(wrapper)
+				.findAll("button")
+				.find((b) => b.text() === text) as ReturnType<Wrapper["find"]>;
+		}
+
+		function changeButton(wrapper: Wrapper) {
+			return button(wrapper, "Change allocation");
+		}
+
+		async function openEditor(wrapper: Wrapper) {
+			await changeButton(wrapper).trigger("click");
+			await flushPromises();
+		}
+
+		function field(wrapper: Wrapper, id: string) {
+			return team(wrapper).find(`#project-add-${id}`);
+		}
+
+		function value(wrapper: Wrapper, id: string) {
+			return (field(wrapper, id).element as HTMLInputElement).value;
+		}
+
+		function roles(wrapper: Wrapper) {
+			return team(wrapper)
+				.findAll(".project-person-role")
+				.map((role) => role.text());
+		}
+
+		function alertText(wrapper: Wrapper) {
+			const alert = team(wrapper).find('[role="alert"]');
+			return alert.exists() ? alert.text() : null;
+		}
+
+		function savedAllocation(
+			fields: Partial<ReturnType<typeof allocation>> = {},
+		): Result {
+			return {
+				data: {
+					...allocation(
+						"al-new",
+						"Demo Translator Three",
+						"translator",
+						"2026-10-29",
+					),
+					...fields,
+				},
+				error: null,
+			};
+		}
+
+		// No steps, so the chip and tracker follow the allocations alone.
+		function loadsWith(allocations: ReturnType<typeof allocation>[]) {
+			loads({
+				data: project({ allocations, project_steps: [] }),
+				error: null,
+			});
+		}
+
+		it("shows Change allocation collapsed at the card's foot, but not on an archived project", async () => {
+			const wrapper = await mountProject();
+			const change = changeButton(wrapper);
+
+			expect(change.attributes("aria-expanded")).toBe("false");
+			expect(change.classes()).toEqual(["project-change"]);
+			expect(
+				team(wrapper).element.lastElementChild?.contains(change.element),
+			).toBe(true);
+			expect(team(wrapper).find("form").exists()).toBe(false);
+			expect(team(wrapper).find("button.btn").exists()).toBe(false);
+			expect(tablesLoaded()).not.toContain("translators");
+
+			loads({
+				data: project({ archived_at: "2026-10-01T00:00:00Z" }),
+				error: null,
+			});
+			const archived = await mountProject();
+			expect(archived.text()).not.toContain("Change allocation");
+			expect(team(archived).find("button").exists()).toBe(false);
+		});
+
+		it("loads the active translators on the first open and shows the form with its defaults", async () => {
+			const wrapper = await mountProject();
+
+			await openEditor(wrapper);
+
+			expect(changeButton(wrapper).attributes("aria-expanded")).toBe("true");
+			expect(chains.translators.select).toHaveBeenCalledWith("id, name");
+			expect(chains.translators.is).toHaveBeenCalledWith("archived_at", null);
+			expect(db.translators).toHaveBeenCalledWith("name");
+			const form = team(wrapper).find("form");
+			expect(form.find("h3").text()).toBe("Add a person");
+			expect(
+				field(wrapper, "person")
+					.findAll("option")
+					.map((option) => option.text()),
+			).toEqual([
+				"Choose a person",
+				"Demo Translator One",
+				"Demo Translator Three",
+			]);
+			expect(value(wrapper, "person")).toBe("");
+			expect(
+				field(wrapper, "role")
+					.findAll("option")
+					.map((option) => option.text()),
+			).toEqual(["Translator", "Reviewer"]);
+			expect(value(wrapper, "role")).toBe("translator");
+			expect(value(wrapper, "from")).toBe("2026-10-29");
+			expect(value(wrapper, "to")).toBe("2026-11-04");
+			expect(field(wrapper, "from").attributes("type")).toBe("date");
+			const proposed = form.find('input[type="checkbox"]');
+			expect((proposed.element as HTMLInputElement).checked).toBe(false);
+			expect(proposed.element.closest("label")?.textContent?.trim()).toBe(
+				"Proposed, not yet confirmed",
+			);
+			for (const label of form.findAll("label.field-label")) {
+				expect(form.find(`#${label.attributes("for")}`).classes()).toContain(
+					"field",
+				);
+			}
+			expect(button(wrapper, "Add").classes()).toContain("btn");
+			expect(button(wrapper, "Done").classes()).toContain("btn");
+
+			await button(wrapper, "Done").trigger("click");
+			await openEditor(wrapper);
+			expect(db.translators).toHaveBeenCalledTimes(1);
+		});
+
+		it("starts From on the due date when the due date has passed", async () => {
+			loads({ data: project({ due_date: "2026-10-20" }), error: null });
+			const wrapper = await mountProject();
+
+			await openEditor(wrapper);
+
+			expect(value(wrapper, "from")).toBe("2026-10-20");
+			expect(value(wrapper, "to")).toBe("2026-10-20");
+		});
+
+		it("shows Confirm on proposals only and Remove on every row, named with the person and role", async () => {
+			const wrapper = await mountProject();
+
+			await openEditor(wrapper);
+
+			expect(
+				team(wrapper)
+					.findAll(".project-person")
+					.map((person) =>
+						person.findAll("button").map((b) => b.element.textContent?.trim()),
+					),
+			).toEqual([
+				["Remove Demo Translator Two, Translator"],
+				[
+					"Confirm Demo Translator One, Reviewer",
+					"Remove Demo Translator One, Reviewer",
+				],
+				["Remove Demo Reviewer Late, Reviewer"],
+				[],
+			]);
+			expect(team(wrapper).find(".project-person .sr-only").text()).toBe(
+				"Demo Translator Two, Translator",
+			);
+		});
+
+		it("Done closes the editor and gives focus back to Change allocation", async () => {
+			const wrapper = await mountProject();
+			await openEditor(wrapper);
+
+			await button(wrapper, "Done").trigger("click");
+			await flushPromises();
+
+			expect(team(wrapper).find("form").exists()).toBe(false);
+			expect(button(wrapper, "Done")).toBeUndefined();
+			expect(changeButton(wrapper).attributes("aria-expanded")).toBe("false");
+			expect(document.activeElement).toBe(changeButton(wrapper).element);
+		});
+
+		it("adds a person, updating the list, chip and tracker, then resets the form and focuses Person", async () => {
+			let finish: (value: Result) => void = () => {};
+			db.single.mockReturnValue(
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+			);
+			loadsWith([]);
+			const wrapper = await mountProject();
+			expect(stageChip(wrapper).text()).toBe("Intake");
+			await openEditor(wrapper);
+
+			await field(wrapper, "person").setValue("tr-3");
+			await field(wrapper, "to").setValue("2026-11-02");
+			await team(wrapper).find("form").trigger("submit");
+
+			expect(db.from).toHaveBeenLastCalledWith("allocations");
+			expect(db.insert).toHaveBeenCalledWith({
+				translator_id: "tr-3",
+				role: "translator",
+				start_date: "2026-10-29",
+				end_date: "2026-11-02",
+				is_proposed: false,
+				project_id: projectId,
+			});
+			expect(chains.allocations.select).toHaveBeenCalledWith(
+				"id, role, is_proposed, start_date, end_date, translator:translators (name)",
+			);
+			expect(button(wrapper, "Add").attributes("disabled")).toBeDefined();
+
+			finish(savedAllocation({ end_date: "2026-11-02" }));
+			await flushPromises();
+
+			expect(button(wrapper, "Add").attributes("disabled")).toBeUndefined();
+			expect(roles(wrapper)).toEqual([
+				"Translator · 29 Oct to 2 Nov",
+				"Client contact",
+			]);
+			expect(team(wrapper).text()).toContain("Demo Translator Three");
+			expect(team(wrapper).text()).not.toContain("No translator yet.");
+			expect(stageChip(wrapper).text()).toBe("In translation");
+			expect(stages(wrapper)[1]).toEqual({
+				text: "Allocated, done",
+				current: undefined,
+				tick: true,
+			});
+			expect(value(wrapper, "person")).toBe("");
+			expect(value(wrapper, "to")).toBe("2026-11-04");
+			expect(document.activeElement).toBe(field(wrapper, "person").element);
+			expect(alertText(wrapper)).toBeNull();
+		});
+
+		it("adds a proposed reviewer as chosen", async () => {
+			db.single.mockResolvedValue(
+				savedAllocation({ role: "reviewer", is_proposed: true }),
+			);
+			loadsWith([]);
+			const wrapper = await mountProject();
+			await openEditor(wrapper);
+
+			await field(wrapper, "person").setValue("tr-1");
+			await field(wrapper, "role").setValue("reviewer");
+			await team(wrapper).find('input[type="checkbox"]').setValue(true);
+			await team(wrapper).find("form").trigger("submit");
+			await flushPromises();
+
+			expect(db.insert).toHaveBeenCalledWith(
+				expect.objectContaining({
+					translator_id: "tr-1",
+					role: "reviewer",
+					is_proposed: true,
+				}),
+			);
+			expect(roles(wrapper)[0]).toBe("Reviewer, proposed · 29 Oct to 4 Nov");
+			expect(stageChip(wrapper).text()).toBe("Intake");
+		});
+
+		it("shows Choose a person under Person and saves nothing", async () => {
+			const wrapper = await mountProject();
+			await openEditor(wrapper);
+
+			await team(wrapper).find("form").trigger("submit");
+			await flushPromises();
+
+			const person = field(wrapper, "person");
+			expect(person.attributes("aria-invalid")).toBe("true");
+			expect(person.attributes("aria-describedby")).toBe(
+				"project-add-person-error",
+			);
+			expect(team(wrapper).find("#project-add-person-error").text()).toBe(
+				"Choose a person",
+			);
+			expect(document.activeElement).toBe(person.element);
+			expect(field(wrapper, "to").attributes("aria-invalid")).toBeUndefined();
+			expect(db.insert).not.toHaveBeenCalled();
+		});
+
+		it("shows the date order message under To and saves nothing", async () => {
+			const wrapper = await mountProject();
+			await openEditor(wrapper);
+
+			await field(wrapper, "person").setValue("tr-1");
+			await field(wrapper, "to").setValue("2026-10-28");
+			await team(wrapper).find("form").trigger("submit");
+			await flushPromises();
+
+			const to = field(wrapper, "to");
+			expect(to.attributes("aria-invalid")).toBe("true");
+			expect(to.attributes("aria-describedby")).toBe("project-add-to-error");
+			expect(team(wrapper).find("#project-add-to-error").text()).toBe(
+				"The end date must be on or after the start date",
+			);
+			expect(
+				field(wrapper, "person").attributes("aria-invalid"),
+			).toBeUndefined();
+			expect(db.insert).not.toHaveBeenCalled();
+		});
+
+		it("asks for both dates when they are cleared", async () => {
+			const wrapper = await mountProject();
+			await openEditor(wrapper);
+
+			await field(wrapper, "person").setValue("tr-1");
+			await field(wrapper, "from").setValue("");
+			await field(wrapper, "to").setValue("");
+			await team(wrapper).find("form").trigger("submit");
+			await flushPromises();
+
+			expect(team(wrapper).find("#project-add-from-error").text()).toBe(
+				"Choose a start date",
+			);
+			expect(team(wrapper).find("#project-add-to-error").text()).toBe(
+				"Choose an end date",
+			);
+			expect(db.insert).not.toHaveBeenCalled();
+		});
+
+		it("keeps the list and the typed values when the insert fails, until a later success", async () => {
+			db.single.mockResolvedValue({ data: null, error: { message: "down" } });
+			loadsWith([]);
+			const wrapper = await mountProject();
+			await openEditor(wrapper);
+
+			await field(wrapper, "person").setValue("tr-3");
+			await field(wrapper, "role").setValue("reviewer");
+			await field(wrapper, "to").setValue("2026-11-03");
+			const add = button(wrapper, "Add");
+			(add.element as HTMLButtonElement).focus();
+			await team(wrapper).find("form").trigger("submit");
+			await flushPromises();
+
+			expect(alertText(wrapper)).toBe(failedText);
+			expect(roles(wrapper)).toEqual(["Client contact"]);
+			expect(team(wrapper).text()).toContain("No translator yet.");
+			expect(stageChip(wrapper).text()).toBe("Intake");
+			expect(value(wrapper, "person")).toBe("tr-3");
+			expect(value(wrapper, "role")).toBe("reviewer");
+			expect(value(wrapper, "to")).toBe("2026-11-03");
+			expect(add.attributes("disabled")).toBeUndefined();
+			expect(document.activeElement).toBe(add.element);
+
+			db.single.mockResolvedValue(savedAllocation({ role: "reviewer" }));
+			await team(wrapper).find("form").trigger("submit");
+			await flushPromises();
+
+			expect(alertText(wrapper)).toBeNull();
+			expect(roles(wrapper)).toHaveLength(2);
+		});
+
+		it("confirms a proposal, updating the row, chip and tracker, with focus on its Remove", async () => {
+			let finish: (value: Result) => void = () => {};
+			db.single.mockReturnValue(
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+			);
+			loadsWith([
+				allocation(
+					"al-p",
+					"Demo Translator One",
+					"translator",
+					"2026-11-02",
+					true,
+				),
+			]);
+			const wrapper = await mountProject();
+			expect(stageChip(wrapper).text()).toBe("Intake");
+			await openEditor(wrapper);
+
+			const confirm = button(
+				wrapper,
+				"Confirm Demo Translator One, Translator",
+			);
+			await confirm.trigger("click");
+
+			expect(db.from).toHaveBeenLastCalledWith("allocations");
+			expect(db.update).toHaveBeenCalledWith({ is_proposed: false });
+			expect(chains.allocations.eq).toHaveBeenCalledWith("id", "al-p");
+			expect(confirm.attributes("disabled")).toBeDefined();
+			expect(
+				button(wrapper, "Remove Demo Translator One, Translator").attributes(
+					"disabled",
+				),
+			).toBeDefined();
+
+			finish({
+				data: allocation(
+					"al-p",
+					"Demo Translator One",
+					"translator",
+					"2026-11-02",
+				),
+				error: null,
+			});
+			await flushPromises();
+
+			expect(roles(wrapper)[0]).toBe("Translator · 2 Nov to 4 Nov");
+			expect(
+				button(wrapper, "Confirm Demo Translator One, Translator"),
+			).toBeUndefined();
+			expect(stageChip(wrapper).text()).toBe("In translation");
+			expect(stages(wrapper)[1].text).toBe("Allocated, done");
+			expect(document.activeElement).toBe(
+				button(wrapper, "Remove Demo Translator One, Translator").element,
+			);
+		});
+
+		it("removes a person, updating the list, chip and tracker, with focus on the heading", async () => {
+			db.single.mockResolvedValue({ data: { id: "al-1" }, error: null });
+			loadsWith([
+				allocation("al-1", "Demo Translator Three", "translator", "2026-10-29"),
+			]);
+			const wrapper = await mountProject();
+			expect(stageChip(wrapper).text()).toBe("In translation");
+			await openEditor(wrapper);
+
+			await button(wrapper, "Remove Demo Translator Three, Translator").trigger(
+				"click",
+			);
+			await flushPromises();
+
+			expect(db.from).toHaveBeenLastCalledWith("allocations");
+			expect(db.delete).toHaveBeenCalled();
+			expect(chains.allocations.eq).toHaveBeenCalledWith("id", "al-1");
+			expect(chains.allocations.select).toHaveBeenCalledWith("id");
+			expect(roles(wrapper)).toEqual(["Client contact"]);
+			expect(team(wrapper).text()).toContain("No translator yet.");
+			expect(stageChip(wrapper).text()).toBe("Intake");
+			const heading = team(wrapper).find("h2");
+			expect(heading.attributes("tabindex")).toBe("-1");
+			expect(document.activeElement).toBe(heading.element);
+		});
+
+		it.each([
+			[
+				"the update fails",
+				"Confirm",
+				{ data: null, error: { message: "down" } },
+			],
+			[
+				"the delete fails",
+				"Remove",
+				{ data: null, error: { message: "down" } },
+			],
+			["the delete removes no row", "Remove", { data: null, error: null }],
+		])("leaves the list as it was when %s", async (_, action, result) => {
+			db.single.mockResolvedValue(result);
+			const wrapper = await mountProject();
+			await openEditor(wrapper);
+			const before = roles(wrapper);
+
+			const control = button(
+				wrapper,
+				`${action} Demo Translator One, Reviewer`,
+			);
+			(control.element as HTMLButtonElement).focus();
+			await control.trigger("click");
+			await flushPromises();
+
+			expect(alertText(wrapper)).toBe(failedText);
+			expect(roles(wrapper)).toEqual(before);
+			expect(stageChip(wrapper).text()).toBe("In review");
+			expect(control.attributes("disabled")).toBeUndefined();
+			expect(document.activeElement).toBe(control.element);
+		});
+
+		it("shows the load error with Try again when the translators cannot be loaded", async () => {
+			db.translators.mockResolvedValueOnce({
+				data: null,
+				error: { message: "down" },
+			});
+			const wrapper = await mountProject();
+			await openEditor(wrapper);
+
+			expect(alertText(wrapper)).toBe(
+				"Translators could not be loaded. Nothing was lost.",
+			);
+			expect(team(wrapper).find("form").exists()).toBe(false);
+
+			await button(wrapper, "Try again").trigger("click");
+			await flushPromises();
+
+			expect(db.translators).toHaveBeenCalledTimes(2);
+			expect(alertText(wrapper)).toBeNull();
+			expect(team(wrapper).find("form").exists()).toBe(true);
+		});
+
+		it("says there are no translators yet, with Add translator, when none are active", async () => {
+			db.translators.mockResolvedValue({ data: [], error: null });
+			const wrapper = await mountProject();
+			await openEditor(wrapper);
+
+			expect(team(wrapper).find("form").exists()).toBe(false);
+			const empty = team(wrapper).find(".project-no-translators");
+			expect(empty.text()).toBe("No translators yet. Add translator");
+			expect(empty.find("a").attributes("href")).toBe("/translators/new");
+			expect(button(wrapper, "Done").exists()).toBe(true);
 		});
 	});
 });

@@ -4,6 +4,13 @@ import { computed, nextTick, ref } from "vue";
 import { useRoute } from "vue-router";
 import { z } from "zod";
 import ArchiveControl from "../components/ArchiveControl.vue";
+import {
+	type AllocationForm,
+	allocationFormSchema,
+	defaultAllocationDates,
+	localDate,
+	rangeText,
+} from "../lib/allocations";
 import { archiveRow } from "../lib/archive";
 import { longPairLabel, shortPairLabel } from "../lib/clients";
 import { composeUrl, newTabAttrs } from "../lib/email";
@@ -22,18 +29,32 @@ import { supabase } from "../lib/supabase";
 import { initials } from "../lib/translators";
 
 const stepColumns = "id, milestone, title, due_date, completed_at, created_at";
+const allocationColumns =
+	"id, role, is_proposed, start_date, end_date, translator:translators (name)";
 
 function projectQuery(id: string) {
 	return supabase
 		.from("projects")
 		.select(
-			`id, title, archived_at, source_language, target_language, document_type, word_count, due_date, notes, client:clients (id, name, contact_name, contact_email, has_glossary, archived_at), allocations (id, role, is_proposed, start_date, translator:translators (name)), project_steps (${stepColumns}), feedback_entries (status)`,
+			`id, title, archived_at, source_language, target_language, document_type, word_count, due_date, notes, client:clients (id, name, contact_name, contact_email, has_glossary, archived_at), allocations (${allocationColumns}), project_steps (${stepColumns}), feedback_entries (status)`,
 		)
 		.eq("id", id)
 		.maybeSingle();
 }
 
+// The add-person picker: active translators, as on the New project form.
+function translatorsQuery() {
+	return supabase
+		.from("translators")
+		.select("id, name")
+		.is("archived_at", null)
+		.order("name");
+}
+
 type Project = NonNullable<QueryData<ReturnType<typeof projectQuery>>>;
+type Allocation = Project["allocations"][number];
+type Translator = QueryData<ReturnType<typeof translatorsQuery>>[number];
+type FormField = "translator_id" | "start_date" | "end_date";
 type StepRow = {
 	key: string;
 	label: string;
@@ -155,9 +176,151 @@ const openFeedback = computed(
 
 const team = computed(() => sortTeam(project.value?.allocations ?? []));
 
-function roleLine(allocation: Project["allocations"][number]): string {
-	const role = allocation.role === "reviewer" ? "Reviewer" : "Translator";
-	return allocation.is_proposed ? `${role}, proposed` : role;
+function roleName(allocation: Allocation): string {
+	return allocation.role === "reviewer" ? "Reviewer" : "Translator";
+}
+
+function roleLine(allocation: Allocation): string {
+	const role = roleName(allocation);
+	const range = rangeText(allocation.start_date, allocation.end_date);
+	return `${allocation.is_proposed ? `${role}, proposed` : role} · ${range}`;
+}
+
+const editing = ref(false);
+const translators = ref<Translator[]>();
+const translatorsLoading = ref(false);
+const translatorsFailed = ref(false);
+const form = ref<AllocationForm>(emptyForm());
+const errors = ref<Partial<Record<FormField, string>>>({});
+// "add" or the id of the allocation being confirmed or removed.
+const changing = ref(new Set<string>());
+const changeFailed = ref(false);
+const changeButton = ref<HTMLButtonElement>();
+const teamHeading = ref<HTMLElement>();
+const personSelect = ref<HTMLSelectElement>();
+const teamSection = ref<HTMLElement>();
+
+function emptyForm(): AllocationForm {
+	return {
+		translator_id: "",
+		role: "translator",
+		...defaultAllocationDates(
+			localDate(new Date()),
+			project.value?.due_date ?? "",
+		),
+		is_proposed: false,
+	};
+}
+
+async function loadTranslators() {
+	translatorsLoading.value = true;
+	translatorsFailed.value = false;
+	const { data, error } = await translatorsQuery();
+	translatorsLoading.value = false;
+	if (error) translatorsFailed.value = true;
+	else translators.value = data;
+}
+
+async function toggleEditor() {
+	editing.value = !editing.value;
+	if (!editing.value) return;
+	form.value = emptyForm();
+	errors.value = {};
+	if (!translators.value && !translatorsLoading.value) await loadTranslators();
+}
+
+async function closeEditor() {
+	editing.value = false;
+	await nextTick();
+	changeButton.value?.focus();
+}
+
+// Runs one add, confirm or remove; a failure shows the alert and gives focus back.
+async function change(
+	key: string,
+	request: () => Promise<boolean>,
+): Promise<boolean> {
+	const focused = document.activeElement as HTMLElement | null;
+	changing.value.add(key);
+	const saved = await request();
+	changing.value.delete(key);
+	changeFailed.value = !saved;
+	if (!saved) {
+		// Disabling the button while it saved dropped its focus.
+		await nextTick();
+		focused?.focus();
+	}
+	return saved;
+}
+
+async function addPerson() {
+	const result = allocationFormSchema.safeParse(form.value);
+	if (!result.success) {
+		const found: Partial<Record<FormField, string>> = {};
+		for (const issue of result.error.issues) {
+			const field = issue.path[0] as FormField;
+			found[field] ??= issue.message;
+		}
+		errors.value = found;
+		await nextTick();
+		teamSection.value
+			?.querySelector<HTMLElement>('[aria-invalid="true"]')
+			?.focus();
+		return;
+	}
+	errors.value = {};
+	const added = await change("add", async () => {
+		const { data, error } = await supabase
+			.from("allocations")
+			.insert({ ...result.data, project_id: id })
+			.select(allocationColumns)
+			.single();
+		if (error || !project.value) return false;
+		project.value.allocations = [...project.value.allocations, data];
+		return true;
+	});
+	if (!added) return;
+	form.value = emptyForm();
+	await nextTick();
+	personSelect.value?.focus();
+}
+
+async function confirmAllocation(allocation: Allocation) {
+	const confirmed = await change(allocation.id, async () => {
+		const { data, error } = await supabase
+			.from("allocations")
+			.update({ is_proposed: false })
+			.eq("id", allocation.id)
+			.select(allocationColumns)
+			.single();
+		if (error || !project.value) return false;
+		project.value.allocations = project.value.allocations.map((row) =>
+			row.id === data.id ? data : row,
+		);
+		return true;
+	});
+	if (!confirmed) return;
+	await nextTick();
+	document.getElementById(`project-remove-${allocation.id}`)?.focus();
+}
+
+async function removeAllocation(allocation: Allocation) {
+	const removed = await change(allocation.id, async () => {
+		const { data, error } = await supabase
+			.from("allocations")
+			.delete()
+			.eq("id", allocation.id)
+			.select("id")
+			.single();
+		if (error || !data || !project.value) return false;
+		project.value.allocations = project.value.allocations.filter(
+			(row) => row.id !== allocation.id,
+		);
+		return true;
+	});
+	if (!removed) return;
+	await nextTick();
+	teamHeading.value?.focus();
 }
 
 function saveStep(row: StepRow, completedAt: string | null) {
@@ -326,8 +489,8 @@ async function archiveProject(): Promise<boolean> {
 		</section>
 
 		<div class="project-cards">
-			<section id="team" aria-labelledby="project-team-h" class="card project-card">
-				<h2 id="project-team-h" class="h3">Who is on this</h2>
+			<section id="team" ref="teamSection" aria-labelledby="project-team-h" class="card project-card">
+				<h2 id="project-team-h" ref="teamHeading" tabindex="-1" class="h3">Who is on this</h2>
 				<div v-for="allocation in team" :key="allocation.id" class="project-person">
 					<span
 						class="project-avatar"
@@ -339,6 +502,26 @@ async function archiveProject(): Promise<boolean> {
 						<div class="project-person-name">{{ allocation.translator.name }}</div>
 						<div class="project-person-role">{{ roleLine(allocation) }}</div>
 					</div>
+					<div v-if="editing && !project.archived_at" class="project-person-actions">
+						<button
+							v-if="allocation.is_proposed"
+							type="button"
+							class="btn"
+							:disabled="changing.has(allocation.id)"
+							@click="confirmAllocation(allocation)"
+						>
+							Confirm <span class="sr-only">{{ allocation.translator.name }}, {{ roleName(allocation) }}</span>
+						</button>
+						<button
+							:id="`project-remove-${allocation.id}`"
+							type="button"
+							class="btn"
+							:disabled="changing.has(allocation.id)"
+							@click="removeAllocation(allocation)"
+						>
+							Remove <span class="sr-only">{{ allocation.translator.name }}, {{ roleName(allocation) }}</span>
+						</button>
+					</div>
 				</div>
 				<p v-if="team.length === 0" class="project-muted">No translator yet.</p>
 				<div class="project-person">
@@ -348,6 +531,109 @@ async function archiveProject(): Promise<boolean> {
 						<div class="project-person-role">Client contact</div>
 					</div>
 				</div>
+				<template v-if="!project.archived_at">
+					<div>
+						<button
+							ref="changeButton"
+							type="button"
+							class="project-change"
+							:aria-expanded="editing ? 'true' : 'false'"
+							@click="toggleEditor"
+						>
+							Change allocation
+						</button>
+					</div>
+					<div v-if="editing" class="project-editor">
+						<div v-if="translatorsFailed" class="project-editor-message">
+							<p role="alert" class="project-alert">Translators could not be loaded. Nothing was lost.</p>
+							<div>
+								<button type="button" class="btn" @click="loadTranslators">Try again</button>
+							</div>
+						</div>
+						<p v-else-if="translators && translators.length === 0" class="project-no-translators">
+							No translators yet.
+							<RouterLink to="/translators/new" class="project-link">Add translator</RouterLink>
+						</p>
+						<form
+							v-else-if="translators"
+							aria-labelledby="project-add-h"
+							class="project-add"
+							novalidate
+							@submit.prevent="addPerson"
+						>
+							<h3 id="project-add-h" class="project-add-heading">Add a person</h3>
+							<div class="project-field">
+								<label for="project-add-person" class="field-label">Person</label>
+								<select
+									id="project-add-person"
+									ref="personSelect"
+									v-model="form.translator_id"
+									class="field"
+									:aria-invalid="errors.translator_id ? 'true' : undefined"
+									:aria-describedby="errors.translator_id ? 'project-add-person-error' : undefined"
+								>
+									<option value="">Choose a person</option>
+									<option v-for="translator in translators" :key="translator.id" :value="translator.id">
+										{{ translator.name }}
+									</option>
+								</select>
+								<p v-if="errors.translator_id" id="project-add-person-error" class="project-error">
+									{{ errors.translator_id }}
+								</p>
+							</div>
+							<div class="project-field">
+								<label for="project-add-role" class="field-label">Role</label>
+								<select id="project-add-role" v-model="form.role" class="field">
+									<option value="translator">Translator</option>
+									<option value="reviewer">Reviewer</option>
+								</select>
+							</div>
+							<div class="project-dates">
+								<div class="project-field">
+									<label for="project-add-from" class="field-label">From</label>
+									<input
+										id="project-add-from"
+										v-model="form.start_date"
+										class="field project-date"
+										type="date"
+										:aria-invalid="errors.start_date ? 'true' : undefined"
+										:aria-describedby="errors.start_date ? 'project-add-from-error' : undefined"
+									/>
+									<p v-if="errors.start_date" id="project-add-from-error" class="project-error">
+										{{ errors.start_date }}
+									</p>
+								</div>
+								<div class="project-field">
+									<label for="project-add-to" class="field-label">To</label>
+									<input
+										id="project-add-to"
+										v-model="form.end_date"
+										class="field project-date"
+										type="date"
+										:aria-invalid="errors.end_date ? 'true' : undefined"
+										:aria-describedby="errors.end_date ? 'project-add-to-error' : undefined"
+									/>
+									<p v-if="errors.end_date" id="project-add-to-error" class="project-error">
+										{{ errors.end_date }}
+									</p>
+								</div>
+							</div>
+							<label class="project-proposed">
+								<input v-model="form.is_proposed" type="checkbox" class="project-step-box" />
+								<span>Proposed, not yet confirmed</span>
+							</label>
+							<div>
+								<button type="submit" class="btn btn-primary" :disabled="changing.has('add')">Add</button>
+							</div>
+						</form>
+						<div>
+							<button type="button" class="btn" @click="closeEditor">Done</button>
+						</div>
+					</div>
+					<p v-if="changeFailed" role="alert" class="project-alert">
+						Your changes were not saved. Nothing was lost. Try again.
+					</p>
+				</template>
 			</section>
 
 			<section id="details" aria-labelledby="project-details-h" class="card project-card">
@@ -617,8 +903,9 @@ async function archiveProject(): Promise<boolean> {
 
 .project-person {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 12px;
+	gap: 8px 12px;
 	padding: 8px 0;
 }
 
@@ -647,6 +934,7 @@ async function archiveProject(): Promise<boolean> {
 }
 
 .project-person-text {
+	flex: 1 1 0;
 	min-width: 0;
 }
 
@@ -657,6 +945,110 @@ async function archiveProject(): Promise<boolean> {
 .project-person-role {
 	color: var(--color-muted);
 	font-size: 12px;
+}
+
+.project-person-actions {
+	display: flex;
+	flex-wrap: wrap;
+	flex-basis: 100%;
+	gap: 8px;
+	/* On its own line, under the name: the avatar's width plus the row gap. */
+	padding-left: 48px;
+}
+
+/* Narrower than .btn, so Confirm and Remove fit side by side in the desktop card. */
+.project-person-actions .btn {
+	padding: 0 14px;
+}
+
+.project-change {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--touch-target);
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--color-primary);
+	font-size: 13px;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.project-editor,
+.project-add,
+.project-editor-message {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.project-editor-message {
+	gap: 8px;
+}
+
+.project-add-heading {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.project-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.project-dates {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px;
+}
+
+.project-dates > .project-field {
+	flex: 1 1 140px;
+	min-width: 0;
+}
+
+/* The date picker button inside the field takes focus without matching :focus-visible. */
+.project-date:focus-within {
+	outline: var(--focus-ring-width) solid var(--focus-ring-color);
+	outline-offset: 2px;
+}
+
+.project-proposed {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: var(--touch-target);
+	cursor: pointer;
+}
+
+.project-proposed .project-step-box {
+	margin: 0;
+}
+
+.project-error {
+	margin: 0;
+	color: var(--color-attention-ink);
+	font-size: 13px;
+}
+
+.project-no-translators {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 8px;
+	margin: 0;
+	color: var(--color-muted);
+	font-size: 13px;
+}
+
+.project-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--touch-target);
+	color: var(--color-primary);
+	font-weight: 500;
 }
 
 .project-details {
