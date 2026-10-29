@@ -36,7 +36,7 @@ export function movingSentence(count: number): string {
 	return count === 1 ? "1 project is moving." : `${count} projects are moving.`;
 }
 
-export type FirstRunStep = {
+type FirstRunStep = {
 	label: string;
 	note: string;
 	to: string;

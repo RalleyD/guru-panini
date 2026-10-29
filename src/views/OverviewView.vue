@@ -356,7 +356,7 @@ function avatarClass(index: number): string {
 	font-weight: 600;
 }
 
-.overview-step-mark.overview-step-done {
+.overview-step-done {
 	border-color: var(--color-duck-border);
 	background: var(--color-duck-border);
 	color: var(--color-duck-ink);
@@ -383,7 +383,7 @@ function avatarClass(index: number): string {
 	font-weight: 500;
 }
 
-.overview-step-action.overview-step-action-done {
+.overview-step-action-done {
 	color: var(--color-muted);
 }
 
