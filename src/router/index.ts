@@ -82,7 +82,10 @@ const router = createRouter({
 	],
 	scrollBehavior(to) {
 		if (to.hash) {
-			return { el: to.hash };
+			// The router scrolls with window.scrollTo, which ignores CSS scroll-margin-top; pass it on.
+			const target = document.getElementById(to.hash.slice(1));
+			const margin = target ? getComputedStyle(target).scrollMarginTop : "";
+			return { el: to.hash, top: Number.parseFloat(margin) || 0 };
 		}
 		return { top: 0 };
 	},
