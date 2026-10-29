@@ -13,6 +13,7 @@ import { type DocumentType, documentTypeLabels } from "../lib/projects";
 import { supabase } from "../lib/supabase";
 import {
 	activeProjectCount,
+	avatarColours,
 	initials,
 	introLine,
 	loadLabel,
@@ -70,8 +71,6 @@ async function archiveTranslator(translator: Translator): Promise<boolean> {
 	archivedStatus.value?.focus();
 	return true;
 }
-
-const avatarColours = ["lavender", "duck", "blue", "neutral"];
 
 function avatarClass(index: number): string {
 	return `translators-avatar-${avatarColours[index % avatarColours.length]}`;
