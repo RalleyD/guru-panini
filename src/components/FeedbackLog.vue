@@ -316,11 +316,13 @@ async function toggleStatus(entry: FeedbackEntry, event: Event) {
 	overflow-wrap: anywhere;
 }
 
+/* Stays at the right edge when it wraps under the text on a phone. */
 .feedback-status {
 	display: flex;
 	flex: none;
 	flex-direction: column;
 	align-items: flex-end;
+	margin-left: auto;
 }
 
 /* The look of Change allocation. */
