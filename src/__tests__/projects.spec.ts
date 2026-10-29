@@ -4,6 +4,7 @@ import {
 	documentTypeChipClasses,
 	documentTypeLabels,
 	formatDate,
+	isProjectActive,
 	type Milestone,
 	milestoneLabels,
 	type NewProjectForm,
@@ -404,6 +405,37 @@ describe("projectGroup", () => {
 			"Archived",
 			"All",
 		]);
+	});
+});
+
+describe("isProjectActive", () => {
+	const allocations = [{ role: "translator", is_proposed: false }] as const;
+	const delivered = (
+		["draft", "review", "client_feedback", "delivery"] as const
+	).map((milestone) => ({ milestone, completed_at: "2026-10-28T10:00:00Z" }));
+
+	function project(archived_at: string | null, project_steps = delivered) {
+		return { archived_at, allocations: [...allocations], project_steps };
+	}
+
+	it("is false for an archived project", () => {
+		expect(isProjectActive(project("2026-10-01T00:00:00Z", []))).toBe(false);
+	});
+
+	it("is false for a delivered project", () => {
+		expect(isProjectActive(project(null))).toBe(false);
+	});
+
+	it("is true for any other project", () => {
+		expect(isProjectActive(project(null, []))).toBe(true);
+		expect(isProjectActive(project(null, delivered.slice(0, 3)))).toBe(true);
+		expect(
+			isProjectActive({
+				archived_at: null,
+				allocations: [],
+				project_steps: [],
+			}),
+		).toBe(true);
 	});
 });
 

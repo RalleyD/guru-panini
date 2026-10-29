@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { QueryData } from "@supabase/supabase-js";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useRoute } from "vue-router";
+import ArchiveControl from "../components/ArchiveControl.vue";
 import {
-	activeProjectCount,
 	type ClientWorkType,
 	isFollowUpDue,
 	longPairLabel,
@@ -11,13 +11,14 @@ import {
 	shortPairLabel,
 	workTypeLabels,
 } from "../lib/clients";
+import { isProjectActive } from "../lib/projects";
 import { supabase } from "../lib/supabase";
 
 function clientsQuery() {
 	return supabase
 		.from("clients")
 		.select(
-			"id, name, contact_name, contact_email, usual_source_language, usual_target_language, usual_work_type, writing_preferences, notes, has_glossary, projects (id, title, due_date, archived_at, follow_ups (state))",
+			"id, name, contact_name, contact_email, usual_source_language, usual_target_language, usual_work_type, writing_preferences, notes, has_glossary, projects (id, title, due_date, archived_at, follow_ups (state), allocations (role, is_proposed), project_steps (milestone, completed_at))",
 		)
 		.is("archived_at", null)
 		.order("name");
@@ -97,9 +98,35 @@ const panelDetail = computed(
 		),
 );
 
+function activeCount(client: Client): number {
+	return client.projects.filter(isProjectActive).length;
+}
+
 function activeLabel(client: Client): string {
-	const count = activeProjectCount(client);
+	const count = activeCount(client);
 	return count === 0 ? "None active" : `${count} active`;
+}
+
+const selectedActive = computed(() =>
+	selected.value ? activeCount(selected.value) : 0,
+);
+
+const archivedName = ref("");
+const archivedStatus = ref<HTMLParagraphElement>();
+
+async function archiveClient(client: Client): Promise<boolean> {
+	const { data, error } = await supabase
+		.from("clients")
+		.update({ archived_at: new Date().toISOString() })
+		.eq("id", client.id)
+		.select("archived_at")
+		.single();
+	if (error || !data) return false;
+	clients.value = clients.value.filter((other) => other.id !== client.id);
+	archivedName.value = client.name;
+	await nextTick();
+	archivedStatus.value?.focus();
+	return true;
 }
 
 // en-US because en-GB abbreviates September as "Sept"; UTC so the date never shifts a day.
@@ -137,6 +164,10 @@ function dueLabel(date: string): string {
 			<RouterLink to="/clients/new" class="btn btn-primary">Add client</RouterLink>
 		</div>
 	</header>
+
+	<p v-if="archivedName" ref="archivedStatus" role="status" tabindex="-1" class="clients-status">
+		“{{ archivedName }}” is archived. Nothing was deleted.
+	</p>
 
 	<div v-if="loadFailed" class="card clients-message">
 		<p role="alert" class="clients-error">Clients could not be loaded. Nothing was lost.</p>
@@ -238,6 +269,22 @@ function dueLabel(date: string): string {
 				</ul>
 				<p v-else class="clients-text clients-muted">No projects yet.</p>
 			</div>
+
+			<div class="clients-archive">
+				<p v-if="selectedActive > 0" class="clients-archive-line">
+					To archive this client, finish or archive its
+					{{ selectedActive === 1 ? "1 active project" : `${selectedActive} active projects` }}
+					first. Archiving hides a client from the lists and keeps its history.
+				</p>
+				<ArchiveControl
+					v-else
+					:key="selected.id"
+					idle-text="Archiving hides a client from the lists and keeps its history."
+					label="Archive client"
+					:name="selected.name"
+					:archive="() => archiveClient(selected)"
+				/>
+			</div>
 		</aside>
 	</div>
 </template>
@@ -285,6 +332,11 @@ function dueLabel(date: string): string {
 
 .clients-muted {
 	margin: 0;
+	color: var(--color-muted);
+}
+
+.clients-status {
+	margin: 16px 0 0;
 	color: var(--color-muted);
 }
 
@@ -461,6 +513,17 @@ function dueLabel(date: string): string {
 
 .clients-nowrap {
 	white-space: nowrap;
+}
+
+.clients-archive {
+	padding-top: 16px;
+	border-top: 1px solid var(--color-line);
+}
+
+.clients-archive-line {
+	margin: 0;
+	color: var(--color-muted);
+	font-size: 13px;
 }
 
 @media (max-width: 899px) {

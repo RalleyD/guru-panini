@@ -9,6 +9,10 @@ const db = vi.hoisted(() => ({
 	select: vi.fn(),
 	is: vi.fn(),
 	order: vi.fn(),
+	update: vi.fn(),
+	eq: vi.fn(),
+	updateSelect: vi.fn(),
+	single: vi.fn(),
 }));
 vi.mock("../lib/supabase", () => ({
 	supabase: { auth: { getSession: db.getSession }, from: db.from },
@@ -16,11 +20,17 @@ vi.mock("../lib/supabase", () => ({
 
 type State = "ready" | "opened" | "done";
 
+const everyMilestone = ["draft", "review", "client_feedback", "delivery"];
+
 function project(
 	id: string,
 	title: string,
 	dueDate: string,
-	options: { archived?: boolean; followUps?: State[] } = {},
+	options: {
+		archived?: boolean;
+		delivered?: boolean;
+		followUps?: State[];
+	} = {},
 ) {
 	return {
 		id,
@@ -28,6 +38,13 @@ function project(
 		due_date: dueDate,
 		archived_at: options.archived ? "2026-10-01T00:00:00Z" : null,
 		follow_ups: (options.followUps ?? []).map((state) => ({ state })),
+		allocations: [{ role: "translator", is_proposed: false }],
+		project_steps: options.delivered
+			? everyMilestone.map((milestone) => ({
+					milestone,
+					completed_at: "2026-10-20T10:00:00Z",
+				}))
+			: [],
 	};
 }
 
@@ -93,7 +110,10 @@ function loads(data: unknown[]) {
 
 async function mountClients(path = "/clients") {
 	await router.push(path);
-	const wrapper = mount(ClientsView, { global: { plugins: [router] } });
+	const wrapper = mount(ClientsView, {
+		attachTo: document.body,
+		global: { plugins: [router] },
+	});
 	await flushPromises();
 	return wrapper;
 }
@@ -106,27 +126,54 @@ function panel(wrapper: Awaited<ReturnType<typeof mountClients>>) {
 	return wrapper.find("aside#client");
 }
 
+function archiveBlock(wrapper: Awaited<ReturnType<typeof mountClients>>) {
+	return panel(wrapper).find(".clients-archive");
+}
+
+function button(
+	wrapper: Awaited<ReturnType<typeof mountClients>>,
+	text: string,
+) {
+	return wrapper.findAll("button").find((b) => b.text() === text) as ReturnType<
+		typeof wrapper.find
+	>;
+}
+
+async function confirmArchive(
+	wrapper: Awaited<ReturnType<typeof mountClients>>,
+) {
+	await button(wrapper, "Archive client").trigger("click");
+	await button(wrapper, "Archive").trigger("click");
+}
+
 describe("ClientsView", () => {
 	beforeEach(async () => {
 		// jsdom does not implement scrolling, which the router's scrollBehavior calls.
 		vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+		document.body.innerHTML = "";
 		db.getSession.mockResolvedValue({
 			data: { session: { access_token: "token" } },
 			error: null,
 		});
-		db.from.mockReset().mockReturnValue({ select: db.select });
+		db.from
+			.mockReset()
+			.mockReturnValue({ select: db.select, update: db.update });
 		db.select.mockReset().mockReturnValue({ is: db.is });
 		db.is.mockReset().mockReturnValue({ order: db.order });
 		db.order.mockReset();
+		db.update.mockReset().mockReturnValue({ eq: db.eq });
+		db.eq.mockReset().mockReturnValue({ select: db.updateSelect });
+		db.updateSelect.mockReset().mockReturnValue({ single: db.single });
+		db.single.mockReset();
 		loads(all);
 	});
 
-	it("queries non-archived clients by name with their projects and follow-ups", async () => {
+	it("queries non-archived clients by name with their projects, follow-ups and stages", async () => {
 		await mountClients();
 
 		expect(db.from).toHaveBeenCalledWith("clients");
 		expect(db.select.mock.calls[0][0]).toContain(
-			"projects (id, title, due_date, archived_at, follow_ups (state))",
+			"projects (id, title, due_date, archived_at, follow_ups (state), allocations (role, is_proposed), project_steps (milestone, completed_at))",
 		);
 		expect(db.is).toHaveBeenCalledWith("archived_at", null);
 		expect(db.order).toHaveBeenCalledWith("name");
@@ -286,6 +333,151 @@ describe("ClientsView", () => {
 		loads([client("e", "Echo Client")]);
 		const echo = await mountClients();
 		expect(panel(echo).text()).toContain("No projects yet.");
+	});
+
+	describe("archive", () => {
+		it.each([
+			["a", "2 active projects"],
+			["b", "1 active project"],
+		])(
+			"explains the active projects of %s, with no button",
+			async (id, count) => {
+				const wrapper = await mountClients(`/clients?client=${id}`);
+
+				expect(archiveBlock(wrapper).text()).toBe(
+					`To archive this client, finish or archive its ${count} first. Archiving hides a client from the lists and keeps its history.`,
+				);
+				expect(archiveBlock(wrapper).find("button").exists()).toBe(false);
+			},
+		);
+
+		it("does not count a delivered project as active", async () => {
+			loads([
+				client("e", "Echo Client", {
+					projects: [
+						project("p7", "Live job", "2026-11-01"),
+						project("p8", "Finished job", "2026-10-01", { delivered: true }),
+					],
+				}),
+				client("f", "Foxtrot Client", {
+					projects: [
+						project("p9", "Finished job", "2026-10-01", { delivered: true }),
+					],
+				}),
+			]);
+			const wrapper = await mountClients("/clients?client=e");
+
+			expect(
+				rows(wrapper).map((row) => row.find(".clients-work").text()),
+			).toEqual(["1 active", "None active"]);
+			expect(archiveBlock(wrapper).text()).toContain(
+				"finish or archive its 1 active project first.",
+			);
+
+			await rows(wrapper)[1].trigger("click");
+			await flushPromises();
+
+			expect(archiveBlock(wrapper).text()).toContain("Archive client");
+		});
+
+		it("offers Archive client when no project is active", async () => {
+			const wrapper = await mountClients("/clients?client=c");
+
+			expect(archiveBlock(wrapper).find("p").text()).toBe(
+				"Archiving hides a client from the lists and keeps its history.",
+			);
+			expect(
+				archiveBlock(wrapper)
+					.findAll("button")
+					.map((b) => b.text()),
+			).toEqual(["Archive client"]);
+			expect(panel(wrapper).text()).not.toMatch(/Delete|Remove/);
+
+			await button(wrapper, "Archive client").trigger("click");
+
+			expect(archiveBlock(wrapper).find("p").text()).toBe(
+				"Archive “Charlie Client”? Nothing is deleted.",
+			);
+			expect(document.activeElement).toBe(button(wrapper, "Cancel").element);
+		});
+
+		it("archives the client row, drops it from the list and announces it", async () => {
+			let finish: (value: unknown) => void = () => {};
+			db.single.mockReturnValue(
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+			);
+			const wrapper = await mountClients("/clients?client=c");
+
+			await confirmArchive(wrapper);
+
+			expect(db.from).toHaveBeenLastCalledWith("clients");
+			expect(db.update).toHaveBeenCalledWith({
+				archived_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+			});
+			expect(db.eq).toHaveBeenCalledWith("id", "c");
+			expect(db.updateSelect).toHaveBeenCalledWith("archived_at");
+			for (const b of archiveBlock(wrapper).findAll("button")) {
+				expect(b.attributes("disabled")).toBeDefined();
+			}
+
+			finish({ data: { archived_at: "2026-10-29T10:00:00Z" }, error: null });
+			await flushPromises();
+
+			expect(
+				rows(wrapper).map((row) => row.find(".clients-name").text()),
+			).toEqual(["Alpha Client", "Bravo Client", "Delta Client"]);
+			expect(wrapper.find(".clients-intro").text()).toBe(
+				"3 clients. 2 are waiting to hear from you.",
+			);
+			expect(panel(wrapper).find("h2").text()).toBe("Alpha Client");
+			const status = wrapper.find('[role="status"]');
+			expect(status.text()).toBe(
+				"“Charlie Client” is archived. Nothing was deleted.",
+			);
+			expect(status.attributes("tabindex")).toBe("-1");
+			expect(document.activeElement).toBe(status.element);
+			expect(db.update).toHaveBeenCalledTimes(1);
+			expect(db.order).toHaveBeenCalledTimes(1);
+		});
+
+		it("keeps the status message when the last client is archived", async () => {
+			loads([client("e", "Echo Client")]);
+			db.single.mockResolvedValue({
+				data: { archived_at: "2026-10-29T10:00:00Z" },
+				error: null,
+			});
+			const wrapper = await mountClients();
+
+			await confirmArchive(wrapper);
+			await flushPromises();
+
+			expect(wrapper.text()).toContain("No clients yet");
+			expect(wrapper.find('[role="status"]').text()).toBe(
+				"“Echo Client” is archived. Nothing was deleted.",
+			);
+		});
+
+		it.each([
+			["the update fails", { data: null, error: { message: "down" } }],
+			["no row comes back", { data: null, error: null }],
+		])("keeps the client and shows an alert when %s", async (_, result) => {
+			db.single.mockResolvedValue(result);
+			const wrapper = await mountClients("/clients?client=c");
+
+			await confirmArchive(wrapper);
+			await flushPromises();
+
+			expect(rows(wrapper)).toHaveLength(4);
+			expect(archiveBlock(wrapper).find("p").text()).toBe(
+				"Archive “Charlie Client”? Nothing is deleted.",
+			);
+			expect(archiveBlock(wrapper).find('[role="alert"]').text()).toBe(
+				"Your changes were not saved. Nothing was lost. Try again.",
+			);
+			expect(wrapper.find('[role="status"]').exists()).toBe(false);
+		});
 	});
 
 	it("filters by client name or contact name, and selects the first match", async () => {
