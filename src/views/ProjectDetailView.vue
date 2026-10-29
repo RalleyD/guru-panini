@@ -3,6 +3,7 @@ import type { QueryData } from "@supabase/supabase-js";
 import { computed, nextTick, ref } from "vue";
 import { useRoute } from "vue-router";
 import { z } from "zod";
+import ArchiveControl from "../components/ArchiveControl.vue";
 import { longPairLabel, shortPairLabel } from "../lib/clients";
 import { composeUrl, newTabAttrs } from "../lib/email";
 import {
@@ -25,7 +26,7 @@ function projectQuery(id: string) {
 	return supabase
 		.from("projects")
 		.select(
-			`id, title, source_language, target_language, document_type, word_count, due_date, notes, client:clients (id, name, contact_name, contact_email, has_glossary, archived_at), allocations (id, role, is_proposed, start_date, translator:translators (name)), project_steps (${stepColumns}), feedback_entries (status)`,
+			`id, title, archived_at, source_language, target_language, document_type, word_count, due_date, notes, client:clients (id, name, contact_name, contact_email, has_glossary, archived_at), allocations (id, role, is_proposed, start_date, translator:translators (name)), project_steps (${stepColumns}), feedback_entries (status)`,
 		)
 		.eq("id", id)
 		.maybeSingle();
@@ -49,6 +50,7 @@ const loading = ref(validId);
 const loadFailed = ref(false);
 const saving = ref(new Set<string>());
 const saveFailed = ref(false);
+const archivedLine = ref<HTMLElement>();
 
 async function load() {
 	loading.value = true;
@@ -201,6 +203,20 @@ async function toggle(row: StepRow, event: Event) {
 	// Disabling the box while it saved dropped its focus; give it back once it is enabled.
 	await nextTick();
 	input.focus();
+}
+
+async function archiveProject(): Promise<boolean> {
+	const { data, error } = await supabase
+		.from("projects")
+		.update({ archived_at: new Date().toISOString() })
+		.eq("id", id)
+		.select("archived_at")
+		.single();
+	if (error || !data || !project.value) return false;
+	project.value.archived_at = data.archived_at;
+	await nextTick();
+	archivedLine.value?.focus();
+	return true;
 }
 </script>
 
@@ -363,6 +379,19 @@ async function toggle(row: StepRow, event: Event) {
 				<p class="project-notes-text">{{ project.notes ?? "No notes yet." }}</p>
 			</section>
 		</div>
+
+		<section id="archive" aria-label="Archive this project" class="project-archive">
+			<p v-if="project.archived_at" ref="archivedLine" tabindex="-1" class="project-archived">
+				Archived. Find it under the Archived filter on Projects.
+			</p>
+			<ArchiveControl
+				v-else
+				idle-text="Hide this project from the lists. You can bring it back from the Archived filter."
+				label="Archive project"
+				:name="project.title"
+				:archive="archiveProject"
+			/>
+		</section>
 	</template>
 </template>
 
@@ -661,6 +690,16 @@ async function toggle(row: StepRow, event: Event) {
 .project-notes-text {
 	margin: 0;
 	white-space: pre-line;
+}
+
+.project-archive {
+	padding: 4px 4px 0;
+}
+
+.project-archived {
+	margin: 0;
+	color: var(--color-muted);
+	font-size: 13px;
 }
 
 /* Section link targets clear the page top, and the sticky top bar on phones. */

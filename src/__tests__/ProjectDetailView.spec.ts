@@ -60,6 +60,7 @@ function project(overrides = {}) {
 	return {
 		id: projectId,
 		title: "Demo lease & sale",
+		archived_at: null as string | null,
 		source_language: "nl",
 		target_language: "en",
 		document_type: "legal",
@@ -107,7 +108,8 @@ function project(overrides = {}) {
 	};
 }
 
-// One chain per table: projects is select().eq().maybeSingle(); project_steps is
+// One chain per table: projects is select().eq().maybeSingle(), or
+// update().eq().select().single() to archive; project_steps is
 // upsert().select().single() or update().eq().select().single(); settings is
 // select().maybeSingle(), resolved by db.settings.
 const chains = {
@@ -210,6 +212,7 @@ describe("ProjectDetailView", () => {
 
 		expect(tablesLoaded()).toEqual(["projects", "settings"]);
 		const columns = chains.projects.select.mock.calls[0][0];
+		expect(columns).toMatch(/^id, title, archived_at, /);
 		for (const part of [
 			"client:clients (",
 			"allocations (",
@@ -657,21 +660,151 @@ describe("ProjectDetailView", () => {
 		expect(wrapper.find("h1").text()).toBe("Demo lease & sale");
 	});
 
-	it("has no feedback log, archive, allocation, cover-mode or assistant UI", async () => {
+	it("has no feedback log, allocation, cover-mode, assistant or delete UI", async () => {
 		const wrapper = await mountProject();
 
 		for (const text of [
 			"Feedback log",
-			"Archive project",
 			"Change allocation",
 			"Assisted draft",
 			"Cover mode",
 			"Ask the assistant",
+			"Delete",
+			"Remove",
 		]) {
 			expect(wrapper.text()).not.toContain(text);
 		}
 		expect(
-			wrapper.findAll("section[id]").map((section) => section.attributes("id")),
-		).toEqual(["now", "team", "details", "notes"]);
+			[...document.querySelectorAll("section[id]")].map(
+				(section) => section.id,
+			),
+		).toEqual(["now", "team", "details", "notes", "archive"]);
+	});
+
+	describe("archive footer", () => {
+		function footer(wrapper: Wrapper) {
+			return wrapper.find("section#archive");
+		}
+
+		function button(wrapper: Wrapper, text: string) {
+			return footer(wrapper)
+				.findAll("button")
+				.find((b) => b.text() === text) as ReturnType<Wrapper["find"]>;
+		}
+
+		async function confirmArchive(wrapper: Wrapper) {
+			await button(wrapper, "Archive project").trigger("click");
+			await button(wrapper, "Archive").trigger("click");
+		}
+
+		it("ends the page with the archive line and Archive project, not as a card", async () => {
+			const wrapper = await mountProject();
+			const section = footer(wrapper);
+
+			expect(section.attributes("aria-label")).toBe("Archive this project");
+			expect(section.classes()).not.toContain("card");
+			expect(section.element.previousElementSibling?.className).toBe(
+				"project-cards",
+			);
+			expect(section.find("p").text()).toBe(
+				"Hide this project from the lists. You can bring it back from the Archived filter.",
+			);
+			expect(section.findAll("button").map((b) => b.text())).toEqual([
+				"Archive project",
+			]);
+		});
+
+		it("confirms with the title and focus on Cancel, and Cancel goes back", async () => {
+			const wrapper = await mountProject();
+
+			await button(wrapper, "Archive project").trigger("click");
+
+			expect(footer(wrapper).find("p").text()).toBe(
+				"Archive “Demo lease & sale”? Nothing is deleted.",
+			);
+			expect(
+				footer(wrapper)
+					.findAll("button")
+					.map((b) => b.text()),
+			).toEqual(["Cancel", "Archive"]);
+			expect(document.activeElement).toBe(button(wrapper, "Cancel").element);
+
+			await button(wrapper, "Cancel").trigger("click");
+
+			expect(footer(wrapper).find("p").text()).toBe(
+				"Hide this project from the lists. You can bring it back from the Archived filter.",
+			);
+			expect(document.activeElement).toBe(
+				button(wrapper, "Archive project").element,
+			);
+			expect(db.update).not.toHaveBeenCalled();
+		});
+
+		it("archives the project row and shows the done line with focus on it", async () => {
+			let finish: (value: Result) => void = () => {};
+			db.single.mockReturnValue(
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+			);
+			const wrapper = await mountProject();
+
+			await confirmArchive(wrapper);
+
+			expect(db.from).toHaveBeenLastCalledWith("projects");
+			expect(db.update).toHaveBeenCalledWith({
+				archived_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+			});
+			expect(chains.projects.eq).toHaveBeenLastCalledWith("id", projectId);
+			expect(chains.projects.select).toHaveBeenLastCalledWith("archived_at");
+			for (const b of footer(wrapper).findAll("button")) {
+				expect(b.attributes("disabled")).toBeDefined();
+			}
+
+			finish({ data: { archived_at: "2026-10-29T10:00:00Z" }, error: null });
+			await flushPromises();
+
+			const done = footer(wrapper).find("p");
+			expect(done.text()).toBe(
+				"Archived. Find it under the Archived filter on Projects.",
+			);
+			expect(done.attributes("tabindex")).toBe("-1");
+			expect(document.activeElement).toBe(done.element);
+			expect(footer(wrapper).find("button").exists()).toBe(false);
+			expect(db.update).toHaveBeenCalledTimes(1);
+		});
+
+		it.each([
+			["the update fails", { data: null, error: { message: "down" } }],
+			["no row comes back", { data: null, error: null }],
+		])("stays in confirm with an alert when %s", async (_, result) => {
+			db.single.mockResolvedValue(result);
+			const wrapper = await mountProject();
+
+			await confirmArchive(wrapper);
+			await flushPromises();
+
+			expect(footer(wrapper).find("p").text()).toBe(
+				"Archive “Demo lease & sale”? Nothing is deleted.",
+			);
+			expect(footer(wrapper).find('[role="alert"]').text()).toBe(
+				"Your changes were not saved. Nothing was lost. Try again.",
+			);
+			expect(document.activeElement).toBe(button(wrapper, "Archive").element);
+			expect(wrapper.text()).not.toContain("Archived. Find it");
+		});
+
+		it("shows the done line and no button for a project already archived", async () => {
+			loads({
+				data: project({ archived_at: "2026-10-01T00:00:00Z" }),
+				error: null,
+			});
+			const wrapper = await mountProject();
+
+			expect(footer(wrapper).text()).toBe(
+				"Archived. Find it under the Archived filter on Projects.",
+			);
+			expect(footer(wrapper).find("button").exists()).toBe(false);
+		});
 	});
 });
