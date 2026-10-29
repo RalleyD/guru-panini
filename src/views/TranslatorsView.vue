@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { QueryData } from "@supabase/supabase-js";
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
+import ArchiveControl from "../components/ArchiveControl.vue";
 import { supabase } from "../lib/supabase";
 import {
 	activeProjectCount,
@@ -26,6 +27,8 @@ type Translator = QueryData<ReturnType<typeof translatorsQuery>>[number];
 const translators = ref<Translator[]>([]);
 const loading = ref(true);
 const loadFailed = ref(false);
+const archivedName = ref("");
+const archivedStatus = ref<HTMLElement>();
 
 // Today's local date as YYYY-MM-DD, to compare with allocation end dates.
 const now = new Date();
@@ -49,6 +52,27 @@ async function load() {
 
 load();
 
+function archiveLine(count: number): string {
+	const projects =
+		count === 1 ? "1 active project" : `${count} active projects`;
+	return `To archive this translator, finish or archive their ${projects} first. Archiving hides a translator from the lists and keeps their history.`;
+}
+
+async function archiveTranslator(translator: Translator): Promise<boolean> {
+	const { data, error } = await supabase
+		.from("translators")
+		.update({ archived_at: new Date().toISOString() })
+		.eq("id", translator.id)
+		.select("archived_at")
+		.single();
+	if (error || !data) return false;
+	translators.value = translators.value.filter((t) => t.id !== translator.id);
+	archivedName.value = translator.name;
+	await nextTick();
+	archivedStatus.value?.focus();
+	return true;
+}
+
 const avatarColours = ["lavender", "duck", "blue", "neutral"];
 
 function avatarClass(index: number): string {
@@ -64,6 +88,10 @@ function avatarClass(index: number): string {
 		</div>
 		<RouterLink to="/translators/new" class="btn btn-primary">Add translator</RouterLink>
 	</header>
+
+	<p v-if="archivedName" ref="archivedStatus" role="status" tabindex="-1" class="translators-archived">
+		“{{ archivedName }}” is archived. Nothing was deleted.
+	</p>
 
 	<div v-if="loadFailed" class="card translators-message">
 		<p role="alert" class="translators-error">Translators could not be loaded. Nothing was lost.</p>
@@ -112,6 +140,19 @@ function avatarClass(index: number): string {
 				</span>
 				<span class="translators-load">{{ loadLabel(activeProjectCount(translator, today)) }}</span>
 			</div>
+			<div class="translators-archive">
+				<p v-if="activeProjectCount(translator, today) > 0" class="translators-archive-line">
+					{{ archiveLine(activeProjectCount(translator, today)) }}
+				</p>
+				<ArchiveControl
+					v-else
+					idle-text="Archiving hides a translator from the lists and keeps their history."
+					label="Archive translator"
+					:name="translator.name"
+					:archive="() => archiveTranslator(translator)"
+					name-in-buttons
+				/>
+			</div>
 		</article>
 		<RouterLink to="/translators/new" class="translators-add">Add a translator</RouterLink>
 	</section>
@@ -131,6 +172,11 @@ function avatarClass(index: number): string {
 	margin: 8px 0 0;
 	color: var(--color-muted);
 	font-size: 16px;
+}
+
+.translators-archived {
+	margin: 0;
+	color: var(--color-muted);
 }
 
 .translators-message {
@@ -256,6 +302,17 @@ function avatarClass(index: number): string {
 .translators-load {
 	color: var(--color-muted);
 	font-size: 12px;
+}
+
+.translators-archive {
+	padding-top: 16px;
+	border-top: 1px solid var(--color-line);
+}
+
+.translators-archive-line {
+	margin: 0;
+	color: var(--color-muted);
+	font-size: 13px;
 }
 
 .translators-add {
