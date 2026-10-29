@@ -99,6 +99,11 @@ page updates that ref after a save. Pages are in `src/views/`; Project detail is
 - `AppShell.vue` renders a route's `meta.sections` (`{ label, hash }[]`, typed in
   `src/router/index.ts`) as the sidebar "This project" links and, below 900 px, the phone chips
   under the top bar. Routes without `sections` show neither.
+- Archive controls use `src/components/ArchiveControl.vue` (the line, the inline confirm and the
+  failure alert). A project is active by `isProjectActive` in `src/lib/projects.ts` (not archived,
+  not Delivered), which gates Archive client; a translator's active load is `activeProjectCount` in
+  `src/lib/translators.ts`, which gates Archive translator. Archiving sets `archived_at`; nothing is
+  deleted and there is no delete button.
 
 Design tokens (CSS custom properties) are in `src/styles/tokens.css` and base classes (`.card`,
 `.btn`, `.btn-primary`, `.chip` and its variants, `.field`, `.field-label`, `.h1`–`.h3`, `.sr-only`)

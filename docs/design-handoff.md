@@ -173,8 +173,16 @@ exists, otherwise "Nothing needs attention." Who is on this lists translators be
 Client, Languages, Document type, Words (only when a file gave a count), Glossary ("Supplied by
 client" or "None yet") and Deadline, in place of the wireframe's Subject and Formats. Notes shows the
 project's notes or "No notes yet." The section links (sidebar block and phone chips) are Who is on
-this, Details and Notes. There is no Feedback log section, Change allocation link or archive footer
-yet. An unknown or malformed id shows "Project not found" with a Back to projects link.
+this, Details and Notes; the archive footer is not one of them. There is no Feedback log section or
+Change allocation link yet. Below the cards, a quiet footer (not a card) reads "Hide this project from
+the lists. You can bring it back from the Archived filter." with an **Archive project** button. It asks
+once inline ("Archive “<title>”? Nothing is deleted." with Cancel and Archive; focus moves to Cancel,
+and Cancel puts it back on Archive project), then sets the project's `archived_at` and shows
+"Archived. Find it under the Archived filter on Projects." with no buttons; an archived project shows
+that line on load. A failed archive stays on the question and says "Your changes were not saved.
+Nothing was lost. Try again." There is no restore control yet; an archived project is found again
+under the Projects list's Archived filter. An unknown or malformed id shows "Project not found" with
+a Back to projects link.
 
 ### Clients (`Clients`, `ClientsP1`)
 
@@ -190,7 +198,16 @@ yet. An unknown or malformed id shows "Project not found" with a Back to project
 - Phase 1 as built: the list has no Last contact column and the panel no "Prefers" row (there is no
   data for either yet). "How they like it written" shows the writing preferences and notes as text,
   then the glossary chip. History rows show the due date; stages come with Project detail. The
-  "waiting to hear from them" box and the archive line arrive with the Needs you and Archiving jobs.
+  "waiting to hear from them" box arrives with the Needs you job. A project is active when it is
+  neither archived nor Delivered (the Projects list's Active filter), and the list's Work column
+  ("N active" / "None active") uses the same rule. Below History, a client with active projects shows
+  only "To archive this client, finish or archive its N active project(s) first. Archiving hides a
+  client from the lists and keeps its history."; a client with none shows "Archiving hides a client
+  from the lists and keeps its history." and **Archive client**, with the same inline question as
+  Archive project. On success the client leaves the list and the count at once, the panel shows the
+  first remaining client, and "“<name>” is archived. Nothing was deleted." appears under the header
+  and takes focus. Archived clients are not shown anywhere on the page (there is no Archived filter
+  or restore for clients yet).
 
 ### Translators (`Resources`, `ResourcesP1`)
 
@@ -202,7 +219,14 @@ allocation timeline (working days, bars coloured by document type, a dashed bar 
   no coloured status such as "Limited capacity"), and a load count of non-archived projects with a
   confirmed allocation that has not ended. The intro has no "least room" sentence. The Add
   translator form offers Dutch → English, English → Dutch and English → Spanish, with no "Other"
-  box yet. The allocation timeline arrives with the Allocations job.
+  box yet. The allocation timeline arrives with the Allocations job. Each card ends with the archive
+  block, using the load count as the active allocations: with any, only "To archive this translator,
+  finish or archive their N active project(s) first. Archiving hides a translator from the lists and
+  keeps their history."; with none, "Archiving hides a translator from the lists and keeps their
+  history." and **Archive translator**, with the same inline question. The card's buttons carry the
+  translator's name in their accessible names. On success the card leaves the page, the intro
+  updates, and "“<name>” is archived. Nothing was deleted." appears under the header and takes focus.
+  Archived translators are not shown on the page or offered by the New project form.
 
 ### Settings (`Settings`, `SettingsP1`)
 
@@ -422,7 +446,9 @@ Sketch only; the schema is the build's job.
    must be built.
 2. **Not drawn but implied:** the Archive client button when a client has no active projects; the same
    archive pattern on a translator card; the "Show more" button; editing an existing record (reuse
-   the form layouts).
+   the form layouts). The Archive client button and the translator archive pattern are now built as
+   described under Clients and Translators above, reusing the Project detail footer's line and inline
+   question; the owner should review their copy.
 3. **Next steps wording.** The wireframe shows two free-form steps; the real list also carries the
    milestone steps (Draft finished, Review finished, Client feedback dealt with, Delivered).
 4. **Not designed:** notification emails, any Dutch interface. The sign-in page was built without a
