@@ -99,6 +99,28 @@ First run (`MainFirstRun`): the body is replaced by a "Getting started" checklis
 (Add a client, Add a translator, Create a project). Done steps show a tick. The list disappears once
 all three are done.
 
+Phase 1 as built (`/`): the page loads the owner's non-archived clients, translators and projects
+together. The header always shows today's local date ("Thursday 29 October") and a greeting by the
+local hour ("Good morning." before 12:00, "Good afternoon." to 18:00, "Good evening." after); the
+sentence and the Add client and New project buttons wait for the loads. Without Needs you the
+sentence counts the non-archived projects that are not Delivered: "No projects are moving.", "1
+project is moving." or "<n> projects are moving.". It is first run while there is no non-archived
+client, translator or project: then the header shows "Three small steps and you are ready to
+start.", no buttons, and only the "Getting started" card, each step marked Done once a non-archived
+row of its kind exists (so archiving every client brings the list back). Otherwise **Projects at a
+glance** shows every non-archived project once, in the column its stage gives (the rule Project
+detail uses), soonest due first then by title; every column shows its count, and an empty column
+shows "0". A card is one link to Project detail and shows the client, a "Follow up" chip (the
+Projects list's rule), the title, the language pair and document type chips, a progress bar of the
+six stages ("2 of 6 stages done" for screen readers), the people as on the Projects list or a dashed
+"Unassigned" pill, and "Due 4 Nov 2026", or in Delivered "Delivered <the local day the delivery
+step was ticked>". The board scrolls sideways inside its own focusable region below 900 px. **Who
+is on what** reads "Current workload" and lists the non-archived translators by name, each with
+the Translators page's avatar colour, pairs and specialisms, and the Translators page's active
+project count, with a bar relative to the busiest translator listed (no capacity is stored). If a
+load fails: "Overview could not be loaded. Nothing was lost." with Try again. Needs you, its empty
+message and the Overview badge arrive with the Needs you job.
+
 ### Projects list (`Projects`, `ProjectsP1`)
 
 A list, not a board, for finding any project. Sorted by **due date, soonest first** (not by creation
