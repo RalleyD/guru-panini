@@ -225,7 +225,7 @@ function avatarClass(index: number): string {
 									</template>
 									<span v-else class="overview-unassigned">Unassigned</span>
 								</div>
-								<span class="overview-small">{{ card.date }}</span>
+								<span class="overview-small overview-card-date">{{ card.date }}</span>
 							</div>
 						</article>
 					</section>
@@ -552,11 +552,17 @@ function avatarClass(index: number): string {
 	background: var(--color-primary);
 }
 
+/* The date drops below the people rather than breaking inside a narrow column. */
 .overview-card-foot {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
+}
+
+.overview-card-date {
+	white-space: nowrap;
 }
 
 .overview-people {
