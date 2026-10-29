@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	allocationFormSchema,
 	allocationLabel,
+	defaultAllocationDates,
+	localDate,
 	rangeText,
 	timelineBars,
 	timelineWindow,
@@ -227,5 +230,82 @@ describe("timelineBars", () => {
 				}
 			}
 		}
+	});
+});
+
+describe("allocationFormSchema", () => {
+	const valid = {
+		translator_id: "tr-1",
+		role: "reviewer" as const,
+		start_date: "2026-11-02",
+		end_date: "2026-11-04",
+		is_proposed: true,
+	};
+
+	function messages(form: typeof valid | Record<string, unknown>) {
+		const result = allocationFormSchema.safeParse(form);
+		return result.success
+			? {}
+			: Object.fromEntries(
+					result.error.issues.map((issue) => [issue.path[0], issue.message]),
+				);
+	}
+
+	it("gives the allocations insert without the project", () => {
+		expect(allocationFormSchema.parse(valid)).toEqual(valid);
+		expect(
+			allocationFormSchema.parse({ ...valid, end_date: valid.start_date }),
+		).toEqual({ ...valid, end_date: "2026-11-02" });
+	});
+
+	it("asks for a person, a start date and an end date", () => {
+		expect(
+			messages({ ...valid, translator_id: "", start_date: "", end_date: "" }),
+		).toEqual({
+			translator_id: "Choose a person",
+			start_date: "Choose a start date",
+			end_date: "Choose an end date",
+		});
+	});
+
+	it("reports an end date before the start date on To, with or without a person", () => {
+		const reversed = { ...valid, end_date: "2026-11-01" };
+
+		expect(messages(reversed)).toEqual({
+			end_date: "The end date must be on or after the start date",
+		});
+		expect(messages({ ...reversed, translator_id: "" })).toEqual({
+			translator_id: "Choose a person",
+			end_date: "The end date must be on or after the start date",
+		});
+	});
+
+	it("accepts only the two roles", () => {
+		expect(
+			allocationFormSchema.safeParse({ ...valid, role: "owner" }).success,
+		).toBe(false);
+	});
+});
+
+describe("defaultAllocationDates", () => {
+	it("runs from today to the due date when the due date is later", () => {
+		expect(defaultAllocationDates("2026-10-29", "2026-11-04")).toEqual({
+			start_date: "2026-10-29",
+			end_date: "2026-11-04",
+		});
+	});
+
+	it("starts and ends on the due date when it has passed", () => {
+		expect(defaultAllocationDates("2026-10-29", "2026-10-20")).toEqual({
+			start_date: "2026-10-20",
+			end_date: "2026-10-20",
+		});
+	});
+});
+
+describe("localDate", () => {
+	it("gives the local calendar date as YYYY-MM-DD", () => {
+		expect(localDate(new Date(2026, 0, 5, 23, 30))).toBe("2026-01-05");
+		expect(localDate(new Date(2026, 10, 30, 0, 15))).toBe("2026-11-30");
 	});
 });

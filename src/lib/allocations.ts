@@ -1,4 +1,5 @@
-import type { Enums } from "../types/database.types";
+import { z } from "zod";
+import type { Enums, TablesInsert } from "../types/database.types";
 import type { DocumentType } from "./projects";
 
 type Role = Enums<"allocation_role">;
@@ -127,4 +128,44 @@ export function timelineBars(
 		laneEnds[bar.lane - 1] = bar.end;
 	}
 	return bars;
+}
+
+const allocationDates = z.object({
+	start_date: z.iso.date("Choose a start date"),
+	end_date: z.iso.date("Choose an end date"),
+});
+
+// The add-person form on Project detail.
+export const allocationFormSchema = z
+	.object({
+		translator_id: z.string().min(1, "Choose a person"),
+		role: z.enum(["translator", "reviewer"]),
+		...allocationDates.shape,
+		is_proposed: z.boolean(),
+	})
+	.refine((form) => form.end_date >= form.start_date, {
+		message: "The end date must be on or after the start date",
+		path: ["end_date"],
+		// Checked whenever both dates are valid, even if the person is missing.
+		when: (payload) => allocationDates.safeParse(payload.value).success,
+	})
+	.transform((form): Omit<TablesInsert<"allocations">, "project_id"> => form);
+
+export type AllocationForm = z.input<typeof allocationFormSchema>;
+
+// The same rule as create_project: from the earlier of today and the due date, to the due date.
+export function defaultAllocationDates(
+	today: string,
+	dueDate: string,
+): Pick<AllocationForm, "start_date" | "end_date"> {
+	return { start_date: today < dueDate ? today : dueDate, end_date: dueDate };
+}
+
+// A date's local YYYY-MM-DD, for "today".
+export function localDate(date: Date): string {
+	return [
+		date.getFullYear(),
+		String(date.getMonth() + 1).padStart(2, "0"),
+		String(date.getDate()).padStart(2, "0"),
+	].join("-");
 }
