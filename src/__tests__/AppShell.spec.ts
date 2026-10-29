@@ -158,11 +158,13 @@ describe("AppShell", () => {
 		for (const nav of navs) {
 			const links = nav.findAll("a");
 			expect(links.map((a) => a.text())).toEqual([
+				"Feedback log",
 				"Who is on this",
 				"Details",
 				"Notes",
 			]);
 			expect(links.map((a) => a.attributes("href"))).toEqual([
+				`${path}#feedback`,
 				`${path}#team`,
 				`${path}#details`,
 				`${path}#notes`,

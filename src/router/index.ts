@@ -42,6 +42,7 @@ const router = createRouter({
 			component: ProjectDetailView,
 			meta: {
 				sections: [
+					{ label: "Feedback log", hash: "#feedback" },
 					{ label: "Who is on this", hash: "#team" },
 					{ label: "Details", hash: "#details" },
 					{ label: "Notes", hash: "#notes" },

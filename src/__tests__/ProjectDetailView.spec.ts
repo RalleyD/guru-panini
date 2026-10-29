@@ -61,6 +61,19 @@ function allocation(
 	};
 }
 
+function feedback(id: string, status: "open" | "applied", createdAt: string) {
+	return {
+		id,
+		created_at: createdAt,
+		version: "Draft 1",
+		source: "reviewer",
+		person: "Demo Translator Two",
+		tag: "Terminology",
+		body: `Demo feedback ${id}`,
+		status,
+	};
+}
+
 function project(overrides = {}) {
 	return {
 		id: projectId,
@@ -108,7 +121,10 @@ function project(overrides = {}) {
 				created_at: "2026-10-04T09:00:00Z",
 			}),
 		],
-		feedback_entries: [{ status: "open" }, { status: "applied" }],
+		feedback_entries: [
+			feedback("fb-open", "open", "2026-10-28T09:00:00Z"),
+			feedback("fb-applied", "applied", "2026-10-27T09:00:00Z"),
+		],
 		...overrides,
 	};
 }
@@ -119,13 +135,15 @@ function project(overrides = {}) {
 // select().maybeSingle(), resolved by db.settings; allocations is
 // insert().select().single(), update().eq().select().single() or
 // delete().eq().select().single(); translators is select().is().order(),
-// resolved by db.translators.
+// resolved by db.translators; feedback_entries is insert().select().single() or
+// update().eq().select().single().
 const chains = {
 	projects: {} as Record<string, ReturnType<typeof vi.fn>>,
 	project_steps: {} as Record<string, ReturnType<typeof vi.fn>>,
 	settings: {} as Record<string, ReturnType<typeof vi.fn>>,
 	allocations: {} as Record<string, ReturnType<typeof vi.fn>>,
 	translators: {} as Record<string, ReturnType<typeof vi.fn>>,
+	feedback_entries: {} as Record<string, ReturnType<typeof vi.fn>>,
 };
 
 function mockTables() {
@@ -240,7 +258,7 @@ describe("ProjectDetailView", () => {
 			"client:clients (",
 			"allocations (id, role, is_proposed, start_date, end_date, translator:translators (name))",
 			"project_steps (",
-			"feedback_entries (status)",
+			"feedback_entries (id, created_at, version, source, person, tag, body, status)",
 		]) {
 			expect(columns).toContain(part);
 		}
@@ -521,19 +539,115 @@ describe("ProjectDetailView", () => {
 
 	it.each([
 		[[], "Nothing needs attention."],
-		[[{ status: "open" }, { status: "applied" }], "1 open feedback point"],
-		[[{ status: "open" }, { status: "open" }], "2 open feedback points"],
+		[
+			[
+				feedback("fb-1", "open", "2026-10-28T09:00:00Z"),
+				feedback("fb-2", "applied", "2026-10-27T09:00:00Z"),
+			],
+			"1 open feedback point",
+		],
+		[
+			[
+				feedback("fb-1", "open", "2026-10-28T09:00:00Z"),
+				feedback("fb-2", "open", "2026-10-27T09:00:00Z"),
+			],
+			"2 open feedback points",
+		],
 	])("words Needs attention for %j", async (entries, text) => {
 		loads({ data: project({ feedback_entries: entries }), error: null });
 		const wrapper = await mountProject();
 		const column = wrapper.findAll(".project-now-column")[1];
+		const open = entries.some((entry) => entry.status === "open");
 
 		expect(column.find("h2").text()).toBe("Needs attention");
-		expect(column.find("p").text()).toBe(text);
-		expect(column.find(".project-attention").exists()).toBe(
-			entries.some((entry) => entry.status === "open"),
+		expect(column.find(open ? ".project-attention span" : "p").text()).toBe(
+			text,
 		);
-		expect(column.find("a").exists()).toBe(false);
+		expect(column.find(".project-attention").exists()).toBe(open);
+		const link = column.find("a");
+		expect(link.exists()).toBe(open);
+		if (open) {
+			expect(link.text()).toBe("See feedback");
+			expect(link.attributes("href")).toMatch(/#feedback$/);
+			expect(link.attributes("aria-current")).toBeUndefined();
+		}
+	});
+
+	it("goes to the Feedback log from See feedback", async () => {
+		const wrapper = await mountProject();
+		vi.mocked(window.scrollTo).mockClear();
+
+		await wrapper.find(".project-attention a").trigger("click");
+		await flushPromises();
+
+		expect(router.currentRoute.value.fullPath).toBe(
+			`/projects/${projectId}#feedback`,
+		);
+		expect(window.scrollTo).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows the Feedback log between the Now card and the three cards", async () => {
+		const wrapper = await mountProject();
+		const log = wrapper.find("section#feedback");
+
+		expect(log.find("h2").text()).toBe("Feedback log");
+		expect(log.element.previousElementSibling?.id).toBe("now");
+		expect(log.element.nextElementSibling?.classList).toContain(
+			"project-cards",
+		);
+		expect(
+			log.findAll('[aria-label="Filter feedback"] button').map((b) => b.text()),
+		).toEqual(["All 2", "Open 1", "Applied 1"]);
+		expect(log.findAll("article .feedback-text").map((p) => p.text())).toEqual([
+			"Demo feedback fb-open",
+			"Demo feedback fb-applied",
+		]);
+	});
+
+	it("updates Needs attention from the Feedback log without a reload", async () => {
+		const wrapper = await mountProject();
+		const attention = () =>
+			wrapper.findAll(".project-now-column")[1].find(".project-attention");
+		expect(attention().find("span").text()).toBe("1 open feedback point");
+
+		db.single.mockResolvedValueOnce({
+			data: feedback("fb-new", "open", "2026-10-29T09:00:00Z"),
+			error: null,
+		});
+		await wrapper
+			.find('input[aria-label="Feedback to log"]')
+			.setValue("Demo check the heading");
+		await wrapper.find("form.feedback-add").trigger("submit");
+		await flushPromises();
+
+		expect(chains.feedback_entries.insert).toHaveBeenCalledWith({
+			project_id: projectId,
+			source: "reviewer",
+			body: "Demo check the heading",
+		});
+		expect(attention().find("span").text()).toBe("2 open feedback points");
+
+		for (const id of ["fb-new", "fb-open"]) {
+			db.single.mockResolvedValueOnce({
+				data: feedback(id, "applied", "2026-10-29T09:00:00Z"),
+				error: null,
+			});
+			const button = wrapper
+				.findAll("article")
+				.find((article) => article.text().includes(`Demo feedback ${id}`))
+				?.find(".feedback-toggle");
+			await button?.trigger("click");
+			await flushPromises();
+		}
+
+		expect(chains.feedback_entries.update).toHaveBeenCalledWith({
+			status: "applied",
+		});
+		expect(attention().exists()).toBe(false);
+		expect(wrapper.findAll(".project-now-column")[1].find("p").text()).toBe(
+			"Nothing needs attention.",
+		);
+		expect(db.maybeSingle).toHaveBeenCalledTimes(1);
 	});
 
 	it("lists translators before reviewers by start date, then the client contact", async () => {
@@ -690,11 +804,11 @@ describe("ProjectDetailView", () => {
 		expect(wrapper.find("h1").text()).toBe("Demo lease & sale");
 	});
 
-	it("has no feedback log, cover-mode, assistant or delete UI", async () => {
+	it("has no cover-mode, assistant or delete UI", async () => {
 		const wrapper = await mountProject();
 
 		for (const text of [
-			"Feedback log",
+			"Assistant",
 			"Assisted draft",
 			"Cover mode",
 			"Ask the assistant",
@@ -706,7 +820,7 @@ describe("ProjectDetailView", () => {
 			[...document.querySelectorAll("section[id]")].map(
 				(section) => section.id,
 			),
-		).toEqual(["now", "team", "details", "notes", "archive"]);
+		).toEqual(["now", "feedback", "team", "details", "notes", "archive"]);
 	});
 
 	describe("archive footer", () => {
