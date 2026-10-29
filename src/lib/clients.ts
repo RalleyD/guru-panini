@@ -64,13 +64,6 @@ export function isFollowUpDue(client: { projects: ProjectSummary[] }): boolean {
 	return client.projects.some(isProjectFollowUpDue);
 }
 
-export function activeProjectCount(client: {
-	projects: { archived_at: string | null }[];
-}): number {
-	return client.projects.filter((project) => project.archived_at === null)
-		.length;
-}
-
 export function searchClients<T extends { name: string; contact_name: string }>(
 	clients: T[],
 	query: string,

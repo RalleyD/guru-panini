@@ -244,6 +244,20 @@ export function projectGroup(
 	return column === "Delivered" ? "delivered" : "active";
 }
 
+// Not archived and not Delivered: the Projects list's Active filter.
+export function isProjectActive(project: {
+	archived_at: string | null;
+	allocations: StageAllocation[];
+	project_steps: StageStep[];
+}): boolean {
+	return (
+		projectGroup(
+			project.archived_at,
+			projectStage(project.allocations, project.project_steps).column,
+		) === "active"
+	);
+}
+
 export function searchProjects<
 	T extends { title: string; client: { name: string } },
 >(projects: T[], query: string): T[] {
