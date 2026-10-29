@@ -179,9 +179,9 @@ the source and status chips, the text, and a **Mark as applied** (or **Mark as o
 saves the status at once; this button is not in the wireframes. With no entries the card says "No
 feedback yet" / "Log comments from a draft here as they come in."; with none matching the filter,
 "Nothing here. Try another filter." A failed save leaves the log as it was, keeps the typed text and
-says "Your changes were not saved. Nothing was lost. Try again." Who is on this lists translators before reviewers,
-each with a role line and the allocation's dates ("Reviewer, proposed · 5 Nov to 6 Nov"), or "No
-translator yet.", then the client contact. At the card's foot, on a project that is not archived, a
+says "Your changes were not saved. Nothing was lost. Try again." Who is on this lists translators
+before reviewers, each with a role line and the allocation's dates
+("Reviewer, proposed · 5 Nov to 6 Nov"), or "No translator yet.", then the client contact. At the card's foot, on a project that is not archived, a
 **Change allocation** button (the wireframe's link style) opens an editor in the card; this editor
 is not in the wireframes. It loads the active translators on first open and adds **Confirm** (on
 proposals) and **Remove** to each person's row, then an "Add a person" form: Person ("Choose a
@@ -198,8 +198,9 @@ add again. Details shows
 Client, Languages, Document type, Words (only when a file gave a count), Glossary ("Supplied by
 client" or "None yet") and Deadline, in place of the wireframe's Subject and Formats. Notes shows the
 project's notes or "No notes yet." The section links (sidebar block and phone chips) are Feedback
-log, Who is on this, Details and Notes; the archive footer is not one of them. Below the cards, a quiet footer (not a card) reads "Hide this project from
-the lists. You can bring it back from the Archived filter." with an **Archive project** button. It asks
+log, Who is on this, Details and Notes; the archive footer is not one of them. Below the cards, a
+quiet footer (not a card) reads "Hide this project from the lists. You can bring it back from the
+Archived filter." with an **Archive project** button. It asks
 once inline ("Archive “<title>”? Nothing is deleted." with Cancel and Archive; focus moves to Cancel,
 and Cancel puts it back on Archive project), then sets the project's `archived_at` and shows
 "Archived. Find it under the Archived filter on Projects." with no buttons; an archived project shows
