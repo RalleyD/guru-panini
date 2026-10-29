@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	type AddClientForm,
-	activeProjectCount,
 	addClientSchema,
 	isFollowUpDue,
 	isProjectFollowUpDue,
@@ -129,21 +128,6 @@ describe("isProjectFollowUpDue", () => {
 		expect(
 			isProjectFollowUpDue(project("2026-10-01T00:00:00Z", "opened")),
 		).toBe(false);
-	});
-});
-
-describe("activeProjectCount", () => {
-	it("counts projects that are not archived", () => {
-		expect(
-			activeProjectCount({
-				projects: [
-					project(null),
-					project("2026-10-01T00:00:00Z"),
-					project(null),
-				],
-			}),
-		).toBe(2);
-		expect(activeProjectCount({ projects: [] })).toBe(0);
 	});
 });
 

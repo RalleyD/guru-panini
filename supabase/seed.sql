@@ -36,25 +36,29 @@ begin
     'email', now(), now()
   );
 
-  -- Clients: four active, one archived.
+  -- Clients: five active, one archived. Demo Quiet Client has no projects, so
+  -- it can be archived.
 
   insert into public.clients (id, owner_id, created_at, name, contact_name, contact_email, usual_source_language, usual_target_language, usual_work_type, writing_preferences, notes, has_glossary, archived_at) values
     ('de000000-0000-4000-8000-000000000101', 'de000000-0000-4000-8000-000000000001', now() - interval '120 days', 'Demo Legal Client', 'Demo Contact One', 'contact-one@example.com', 'nl', 'en', 'legal', 'Placeholder preference: British spelling, formal tone.', 'Placeholder note for a demo client.', true, null),
     ('de000000-0000-4000-8000-000000000102', 'de000000-0000-4000-8000-000000000001', now() - interval '90 days', 'Demo Property Client', 'Demo Contact Two', 'contact-two@example.com', 'en', 'nl', 'real_estate', null, 'Placeholder note for a demo client.', false, null),
     ('de000000-0000-4000-8000-000000000103', 'de000000-0000-4000-8000-000000000001', now() - interval '60 days', 'Demo Engineering Client', 'Demo Contact Three', 'contact-three@example.com', 'es', 'en', 'technical', null, null, false, null),
     ('de000000-0000-4000-8000-000000000104', 'de000000-0000-4000-8000-000000000001', now() - interval '45 days', 'Demo Mixed Client', 'Demo Contact Four', 'contact-four@example.com', 'nl', 'en', 'mixed', 'Placeholder preference: short sentences.', null, false, null),
+    ('de000000-0000-4000-8000-000000000106', 'de000000-0000-4000-8000-000000000001', now() - interval '20 days', 'Demo Quiet Client', 'Demo Contact Six', 'contact-six@example.com', 'en', 'nl', 'business', null, null, false, null),
     ('de000000-0000-4000-8000-000000000105', 'de000000-0000-4000-8000-000000000001', now() - interval '200 days', 'Demo Archived Client', 'Demo Contact Five', 'contact-five@example.com', 'fr', 'en', 'business', null, 'Placeholder note for an archived demo client.', false, now() - interval '15 days');
 
-  -- Translators: three active, one archived.
+  -- Translators: four active, one archived. Demo Translator Five has no
+  -- allocations, so it can be archived.
 
   insert into public.translators (id, owner_id, created_at, name, email, language_pairs, specialisms, availability, archived_at) values
     ('de000000-0000-4000-8000-000000000201', 'de000000-0000-4000-8000-000000000001', now() - interval '150 days', 'Demo Translator One', 'translator-one@example.com', '{nl-en,en-nl}', '{legal,business}', 'Placeholder availability: weekdays.', null),
     ('de000000-0000-4000-8000-000000000202', 'de000000-0000-4000-8000-000000000001', now() - interval '100 days', 'Demo Translator Two', 'translator-two@example.com', '{en-nl,nl-en}', '{"real estate",marketing}', 'Placeholder availability: mornings only.', null),
     ('de000000-0000-4000-8000-000000000203', 'de000000-0000-4000-8000-000000000001', now() - interval '80 days', 'Demo Translator Three', 'translator-three@example.com', '{es-en,fr-en}', '{technical}', 'Placeholder availability: part time.', null),
-    ('de000000-0000-4000-8000-000000000204', 'de000000-0000-4000-8000-000000000001', now() - interval '300 days', 'Demo Translator Four', 'translator-four@example.com', '{de-en,fr-en}', '{legal}', 'Placeholder availability: not taking work.', now() - interval '25 days');
+    ('de000000-0000-4000-8000-000000000204', 'de000000-0000-4000-8000-000000000001', now() - interval '300 days', 'Demo Translator Four', 'translator-four@example.com', '{de-en,fr-en}', '{legal}', 'Placeholder availability: not taking work.', now() - interval '25 days'),
+    ('de000000-0000-4000-8000-000000000205', 'de000000-0000-4000-8000-000000000001', now() - interval '30 days', 'Demo Translator Five', 'translator-five@example.com', '{en-nl}', '{marketing}', 'Placeholder availability: weekends.', null);
 
-  -- Projects: six active and one delivered over the active clients, one archived
-  -- for the archived client.
+  -- Projects: six active and one delivered over four of the active clients, one
+  -- archived for the archived client.
 
   insert into public.projects (id, owner_id, created_at, client_id, title, source_language, target_language, document_type, word_count, due_date, notes, archived_at) values
     ('de000000-0000-4000-8000-000000000301', 'de000000-0000-4000-8000-000000000001', now() - interval '12 days', 'de000000-0000-4000-8000-000000000101', 'Demo lease agreement', 'nl', 'en', 'legal', 4200, current_date + 3, 'Placeholder note for a demo project.', null),
