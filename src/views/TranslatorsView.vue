@@ -2,6 +2,7 @@
 import type { QueryData } from "@supabase/supabase-js";
 import { nextTick, ref } from "vue";
 import ArchiveControl from "../components/ArchiveControl.vue";
+import { archiveRow } from "../lib/archive";
 import { supabase } from "../lib/supabase";
 import {
 	activeProjectCount,
@@ -59,13 +60,7 @@ function archiveLine(count: number): string {
 }
 
 async function archiveTranslator(translator: Translator): Promise<boolean> {
-	const { data, error } = await supabase
-		.from("translators")
-		.update({ archived_at: new Date().toISOString() })
-		.eq("id", translator.id)
-		.select("archived_at")
-		.single();
-	if (error || !data) return false;
+	if (!(await archiveRow("translators", translator.id))) return false;
 	translators.value = translators.value.filter((t) => t.id !== translator.id);
 	archivedName.value = translator.name;
 	await nextTick();

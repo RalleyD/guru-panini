@@ -3,6 +3,7 @@ import type { QueryData } from "@supabase/supabase-js";
 import { computed, nextTick, ref } from "vue";
 import { useRoute } from "vue-router";
 import ArchiveControl from "../components/ArchiveControl.vue";
+import { archiveRow } from "../lib/archive";
 import {
 	type ClientWorkType,
 	isFollowUpDue,
@@ -115,13 +116,7 @@ const archivedName = ref("");
 const archivedStatus = ref<HTMLParagraphElement>();
 
 async function archiveClient(client: Client): Promise<boolean> {
-	const { data, error } = await supabase
-		.from("clients")
-		.update({ archived_at: new Date().toISOString() })
-		.eq("id", client.id)
-		.select("archived_at")
-		.single();
-	if (error || !data) return false;
+	if (!(await archiveRow("clients", client.id))) return false;
 	clients.value = clients.value.filter((other) => other.id !== client.id);
 	archivedName.value = client.name;
 	await nextTick();
@@ -336,7 +331,7 @@ function dueLabel(date: string): string {
 }
 
 .clients-status {
-	margin: 16px 0 0;
+	margin: 0;
 	color: var(--color-muted);
 }
 

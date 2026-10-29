@@ -4,6 +4,7 @@ import { computed, nextTick, ref } from "vue";
 import { useRoute } from "vue-router";
 import { z } from "zod";
 import ArchiveControl from "../components/ArchiveControl.vue";
+import { archiveRow } from "../lib/archive";
 import { longPairLabel, shortPairLabel } from "../lib/clients";
 import { composeUrl, newTabAttrs } from "../lib/email";
 import {
@@ -206,14 +207,9 @@ async function toggle(row: StepRow, event: Event) {
 }
 
 async function archiveProject(): Promise<boolean> {
-	const { data, error } = await supabase
-		.from("projects")
-		.update({ archived_at: new Date().toISOString() })
-		.eq("id", id)
-		.select("archived_at")
-		.single();
-	if (error || !data || !project.value) return false;
-	project.value.archived_at = data.archived_at;
+	const archivedAt = await archiveRow("projects", id);
+	if (!archivedAt || !project.value) return false;
+	project.value.archived_at = archivedAt;
 	await nextTick();
 	archivedLine.value?.focus();
 	return true;
