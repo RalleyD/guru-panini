@@ -905,7 +905,7 @@ async function archiveProject(): Promise<boolean> {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 12px;
+	gap: 8px 12px;
 	padding: 8px 0;
 }
 
@@ -934,6 +934,7 @@ async function archiveProject(): Promise<boolean> {
 }
 
 .project-person-text {
+	flex: 1 1 0;
 	min-width: 0;
 }
 
@@ -949,8 +950,15 @@ async function archiveProject(): Promise<boolean> {
 .project-person-actions {
 	display: flex;
 	flex-wrap: wrap;
+	flex-basis: 100%;
 	gap: 8px;
-	margin-left: auto;
+	/* On its own line, under the name: the avatar's width plus the row gap. */
+	padding-left: 48px;
+}
+
+/* Narrower than .btn, so Confirm and Remove fit side by side in the desktop card. */
+.project-person-actions .btn {
+	padding: 0 14px;
 }
 
 .project-change {
