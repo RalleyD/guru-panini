@@ -168,13 +168,27 @@ then any free-form steps (by due date, undated last) with a "By <date>" line; fr
 shown and can be ticked but there is no control to add, edit or delete them yet. Ticking saves at
 once; a failed save puts the checkbox back and says "Your changes were not saved. Nothing was lost.
 Try again." Needs attention shows "<n> open feedback point(s)" without a link until the Feedback log
-exists, otherwise "Nothing needs attention." Who is on this lists translators before reviewers
-("…, proposed" for a proposal), or "No translator yet.", then the client contact. Details shows
+exists, otherwise "Nothing needs attention." Who is on this lists translators before reviewers,
+each with a role line and the allocation's dates ("Reviewer, proposed · 5 Nov to 6 Nov"), or "No
+translator yet.", then the client contact. At the card's foot, on a project that is not archived, a
+**Change allocation** button (the wireframe's link style) opens an editor in the card; this editor
+is not in the wireframes. It loads the active translators on first open and adds **Confirm** (on
+proposals) and **Remove** to each person's row, then an "Add a person" form: Person ("Choose a
+person", then active translators), Role (Translator or Reviewer), From (today, or the due date if
+earlier), To (the due date), "Proposed, not yet confirmed" and **Add**, then **Done**, which closes
+the editor and returns focus to Change allocation. Add checks a person is chosen and To is not
+before From. Adding, confirming and removing save at once with no question; the list, the stage
+tracker and the chip update without a reload. Remove deletes the allocation (allocations are
+plans, so they are deleted rather than archived). A failed save leaves the page as it was and says
+"Your changes were not saved. Nothing was lost. Try again." If the translators cannot be loaded
+the editor says "Translators could not be loaded. Nothing was lost." with Try again; with none it
+says "No translators yet." with an Add translator link. Dates are not edited in place: remove and
+add again. Details shows
 Client, Languages, Document type, Words (only when a file gave a count), Glossary ("Supplied by
 client" or "None yet") and Deadline, in place of the wireframe's Subject and Formats. Notes shows the
 project's notes or "No notes yet." The section links (sidebar block and phone chips) are Who is on
-this, Details and Notes; the archive footer is not one of them. There is no Feedback log section or
-Change allocation link yet. Below the cards, a quiet footer (not a card) reads "Hide this project from
+this, Details and Notes; the archive footer is not one of them. There is no Feedback log section
+yet. Below the cards, a quiet footer (not a card) reads "Hide this project from
 the lists. You can bring it back from the Archived filter." with an **Archive project** button. It asks
 once inline ("Archive “<title>”? Nothing is deleted." with Cancel and Archive; focus moves to Cancel,
 and Cancel puts it back on Archive project), then sets the project's `archived_at` and shows
@@ -219,14 +233,27 @@ allocation timeline (working days, bars coloured by document type, a dashed bar 
   no coloured status such as "Limited capacity"), and a load count of non-archived projects with a
   confirmed allocation that has not ended. The intro has no "least room" sentence. The Add
   translator form offers Dutch → English, English → Dutch and English → Spanish, with no "Other"
-  box yet. The allocation timeline arrives with the Allocations job. Each card ends with the archive
+  box yet. Each card ends with the archive
   block, using the load count as the active allocations: with any, only "To archive this translator,
   finish or archive their N active project(s) first. Archiving hides a translator from the lists and
   keeps their history."; with none, "Archiving hides a translator from the lists and keeps their
   history." and **Archive translator**, with the same inline question. The card's buttons carry the
   translator's name in their accessible names. On success the card leaves the page, the intro
   updates, and "“<name>” is archived. Nothing was deleted." appears under the header and takes focus.
-  Archived translators are not shown on the page or offered by the New project form.
+  Archived translators are not shown on the page or offered by the New project form. Below the
+  cards, "Allocation, next two weeks" shows Monday to Friday of the current week and the next (from
+  the next Monday on a Saturday or Sunday), with no previous or next controls and no today marker.
+  It shows when at least one translator has loaded, from the same query as the cards. Each
+  translator has a row, in card order, with the card's avatar colour and the **full name** (not the
+  wireframe's first name, since first names can repeat). Bars are the allocations on non-archived
+  projects that cover a window day, clipped to the window; overlapping bars stack on extra rows.
+  Labels are the project title for a translator, "Review: …" for a reviewer, "Proposed: …" and
+  "Proposed review: …" for proposals. A confirmed bar is filled with its document type's colour and
+  a proposal is white with a dashed border; `business` and `other` share the grey, labelled
+  "Business and other" in the legend. Each bar's hidden text adds the document type and the
+  allocation's full dates. When no translator has a bar in the window, "Nothing is allocated in
+  these two weeks." shows above the legend. Bars are not links. On a phone the timeline scrolls
+  sideways inside its card (it can be focused with Tab) and the page does not.
 
 ### Settings (`Settings`, `SettingsP1`)
 
@@ -448,7 +475,9 @@ Sketch only; the schema is the build's job.
    archive pattern on a translator card; the "Show more" button; editing an existing record (reuse
    the form layouts). The Archive client button and the translator archive pattern are now built as
    described under Clients and Translators above, reusing the Project detail footer's line and inline
-   question; the owner should review their copy.
+   question; the owner should review their copy. The controls that add, confirm and remove people on
+   Project detail (the Change allocation editor) were not drawn either; they are built as described
+   under Project detail above and await the owner's review.
 3. **Next steps wording.** The wireframe shows two free-form steps; the real list also carries the
    milestone steps (Draft finished, Review finished, Client feedback dealt with, Delivered).
 4. **Not designed:** notification emails, any Dutch interface. The sign-in page was built without a

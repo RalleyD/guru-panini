@@ -104,6 +104,11 @@ page updates that ref after a save. Pages are in `src/views/`; Project detail is
   not Delivered), which gates Archive client; a translator's active load is `activeProjectCount` in
   `src/lib/translators.ts`, which gates Archive translator. Archiving sets `archived_at` through
   `archiveRow` in `src/lib/archive.ts`; nothing is deleted and there is no delete button.
+- The allocation rules are in `src/lib/allocations.ts`: `timelineWindow` (the Translators
+  timeline's 10 working days), `timelineBars` (bars clipped to the window, with lanes for overlaps),
+  `allocationLabel`, `rangeText` ("27 Oct to 7 Nov"), the add-person schema `allocationFormSchema`,
+  `defaultAllocationDates` and `localDate` (today as a local `YYYY-MM-DD`). Pages that show an
+  allocation's dates, label or bars, or add one, reuse them rather than re-deriving the rules.
 
 Design tokens (CSS custom properties) are in `src/styles/tokens.css` and base classes (`.card`,
 `.btn`, `.btn-primary`, `.chip` and its variants, `.field`, `.field-label`, `.h1`–`.h3`, `.sr-only`)
@@ -140,6 +145,9 @@ in `src/styles/base.css`; pages should use them rather than raw colours.
   `foreign key (<x>_id, owner_id) references <parent> (id, owner_id)`, so a row can only reference
   the same owner's rows. `supabase/tests/database/same_owner_foreign_keys.test.sql` checks this.
 - Clients, projects and translators are archived via `archived_at`, not deleted.
+- Allocations are added, confirmed (`is_proposed` set to false) and removed in the Change
+  allocation editor on Project detail. Removing one deletes the row: allocations are plans, so
+  unlike clients, projects and translators they are deleted, not archived.
 - `project_steps` holds a project's milestone steps (`milestone` set, `title` null) and free-form
   steps (`title` set, `milestone` null); `completed_at` null means not done. A milestone row is
   created the first time it is ticked (upsert on `project_id, milestone`), so a missing row means
