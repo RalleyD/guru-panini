@@ -33,6 +33,14 @@
 	--color-bar-business-ink: #2b3042;
 	--color-bar-proposed-border: #6f9dd0;
 
+	--color-board-ground: #ebedf4;
+	--color-track: #eceef3;
+	--color-dashed-border: #8a90a5;
+	--color-dot-grey: #9aa0b4;
+	--color-dot-lavender: #7c69ba;
+	--color-dot-duck: #6db5af;
+	--color-dot-blue: #6f9dd0;
+
 	--font-heading: "Newsreader", Georgia, serif;
 	--font-body: "Inter", system-ui, sans-serif;
 	--text-h1: 40px;

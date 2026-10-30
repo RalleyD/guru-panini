@@ -113,6 +113,11 @@ page updates that ref after a save. Pages are in `src/views/`; Project detail is
   `allocationLabel`, `rangeText` ("27 Oct to 7 Nov"), the add-person schema `allocationFormSchema`,
   `defaultAllocationDates` and `localDate` (today as a local `YYYY-MM-DD`). Pages that show an
   allocation's dates, label or bars, or add one, reuse them rather than re-deriving the rules.
+- The Overview's rules are in `src/lib/overview.ts`: the greeting, date line and "moving" sentence,
+  the first-run steps (`firstRunSteps`), the board (`boardColumns`, `boardGroups`, `cardDate`) and
+  Who is on what (`workloadRows`, `translatorLine`, `barWidth`). The translator avatar colour cycle
+  is `avatarColours` in `src/lib/translators.ts`, shared by the Translators page and the Overview
+  so a person has the same colour on both.
 
 Design tokens (CSS custom properties) are in `src/styles/tokens.css` and base classes (`.card`,
 `.btn`, `.btn-primary`, `.chip` and its variants, `.field`, `.field-label`, `.h1`–`.h3`, `.sr-only`)

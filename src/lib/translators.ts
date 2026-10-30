@@ -36,6 +36,9 @@ export function initials(name: string): string {
 	return (first + last).toUpperCase();
 }
 
+// Avatar colours by list position, shared so a person has the same colour on every page.
+export const avatarColours = ["lavender", "duck", "blue", "neutral"];
+
 export function specialismLabel(text: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }

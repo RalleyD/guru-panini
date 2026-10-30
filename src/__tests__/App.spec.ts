@@ -11,9 +11,25 @@ const settings = vi.hoisted(() => ({
 	select: vi.fn(),
 	maybeSingle: vi.fn(),
 }));
+// The Overview at / loads clients, translators and projects; each resolves with no rows.
+const overview = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock("../lib/supabase", () => ({
-	supabase: { auth, from: settings.from },
+	supabase: {
+		auth,
+		from: (table: string) =>
+			table === "settings" ? settings.from(table) : overview.from(table),
+	},
 }));
+
+function noRows() {
+	const result = Promise.resolve({ data: [], error: null });
+	return {
+		select: () => ({
+			is: () =>
+				Object.assign(result, { limit: () => result, order: () => result }),
+		}),
+	};
+}
 
 const signedOut = { data: { session: null }, error: null };
 const signedIn = { data: { session: { access_token: "token" } }, error: null };
@@ -41,6 +57,7 @@ describe("App", () => {
 	beforeEach(() => {
 		// jsdom does not implement scrolling, which the router's scrollBehavior calls.
 		vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+		overview.from.mockReset().mockImplementation(noRows);
 		settings.from.mockReset().mockReturnValue({ select: settings.select });
 		settings.select
 			.mockReset()
@@ -58,8 +75,14 @@ describe("App", () => {
 		await router.isReady();
 
 		const wrapper = mountApp();
+		await flushPromises();
 
-		expect(wrapper.find("h1").text()).toBe("Overview");
+		expect(overview.from.mock.calls.map((call) => call[0])).toEqual([
+			"clients",
+			"translators",
+			"projects",
+		]);
+		expect(wrapper.find("h2").text()).toBe("Getting started");
 	});
 
 	it("renders /sign-in without the sidebar, top bar or tab bar", async () => {
