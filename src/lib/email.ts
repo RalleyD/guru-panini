@@ -56,3 +56,25 @@ export function newTabAttrs(provider: EmailProvider) {
 		? { target: "_blank", rel: "noopener noreferrer" }
 		: {};
 }
+
+export const emailAppWaitMs = 2000;
+
+// Browsers give no signal for a mailto: link that did nothing. An email app that opens takes
+// focus or hides the page, so true means it opened and false means neither happened in time.
+export function watchEmailApp(waitMs = emailAppWaitMs): Promise<boolean> {
+	return new Promise((resolve) => {
+		const finish = (opened: boolean) => {
+			window.clearTimeout(timer);
+			window.removeEventListener("blur", onBlur);
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+			resolve(opened);
+		};
+		const onBlur = () => finish(true);
+		const onVisibilityChange = () => {
+			if (document.visibilityState === "hidden") finish(true);
+		};
+		const timer = window.setTimeout(() => finish(false), waitMs);
+		window.addEventListener("blur", onBlur);
+		document.addEventListener("visibilitychange", onVisibilityChange);
+	});
+}

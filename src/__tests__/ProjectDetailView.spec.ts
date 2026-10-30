@@ -395,6 +395,141 @@ describe("ProjectDetailView", () => {
 		);
 	});
 
+	describe("when the email app does not open", () => {
+		const emailAppText =
+			"Some devices block email links. Use Copy text, then paste it into your email.";
+
+		beforeEach(() => {
+			document.addEventListener("click", stopNavigation);
+		});
+
+		afterEach(() => {
+			document.removeEventListener("click", stopNavigation);
+			vi.unstubAllGlobals();
+			vi.useRealTimers();
+		});
+
+		// The mailto: link would navigate jsdom; the page's own click handler still runs.
+		function stopNavigation(event: Event) {
+			event.preventDefault();
+		}
+
+		// Mounts with real timers, so the loads settle, then fakes the email app wait.
+		async function mountAndClick() {
+			const wrapper = await mountProject();
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			await messageClient(wrapper)?.trigger("click");
+			return wrapper;
+		}
+
+		function emailBlock(wrapper: Wrapper) {
+			return wrapper.find(".project-email-error");
+		}
+
+		function copyButton(wrapper: Wrapper) {
+			return emailBlock(wrapper).find("button");
+		}
+
+		it("shows the block under the header after the wait, with a primary Copy text", async () => {
+			const wrapper = await mountAndClick();
+			await vi.advanceTimersByTimeAsync(1999);
+			expect(emailBlock(wrapper).exists()).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+
+			const block = emailBlock(wrapper);
+			expect(block.attributes("role")).toBe("alert");
+			expect(block.find("strong").text()).toBe("Your email app did not open");
+			expect(block.text()).toContain(emailAppText);
+			expect(copyButton(wrapper).text()).toBe("Copy text");
+			expect(copyButton(wrapper).classes()).toEqual(["btn", "btn-primary"]);
+			expect(copyButton(wrapper).attributes("type")).toBe("button");
+			expect(block.element.previousElementSibling?.tagName).toBe("HEADER");
+		});
+
+		it("copies the address, subject and sign-off, then reads Copied", async () => {
+			const writeText = vi.fn().mockResolvedValue(undefined);
+			vi.stubGlobal("navigator", { clipboard: { writeText } });
+			const wrapper = await mountAndClick();
+			await vi.advanceTimersByTimeAsync(2000);
+
+			await copyButton(wrapper).trigger("click");
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(writeText).toHaveBeenCalledWith(
+				"To: contact-one@example.com\nSubject: Demo lease & sale\n\nKind regards,",
+			);
+			expect(copyButton(wrapper).text()).toBe("Copied");
+		});
+
+		it("leaves out the sign-off when it is empty", async () => {
+			db.settings.mockResolvedValue({
+				data: { email_provider: "default_app", sign_off: "" },
+				error: null,
+			});
+			const writeText = vi.fn().mockResolvedValue(undefined);
+			vi.stubGlobal("navigator", { clipboard: { writeText } });
+			const wrapper = await mountAndClick();
+			await vi.advanceTimersByTimeAsync(2000);
+
+			await copyButton(wrapper).trigger("click");
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(writeText).toHaveBeenCalledWith(
+				"To: contact-one@example.com\nSubject: Demo lease & sale",
+			);
+		});
+
+		it("shows the copy alert in the block when the clipboard rejects", async () => {
+			vi.stubGlobal("navigator", {
+				clipboard: {
+					writeText: vi.fn().mockRejectedValue(new Error("denied")),
+				},
+			});
+			const wrapper = await mountAndClick();
+			await vi.advanceTimersByTimeAsync(2000);
+
+			await copyButton(wrapper).trigger("click");
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(emailBlock(wrapper).text()).toContain(
+				"The text could not be copied. Nothing was lost. Try again.",
+			);
+			expect(copyButton(wrapper).text()).toBe("Copy text");
+		});
+
+		it("hides the block when a later click opens the email app", async () => {
+			const wrapper = await mountAndClick();
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(emailBlock(wrapper).exists()).toBe(true);
+
+			await messageClient(wrapper)?.trigger("click");
+			window.dispatchEvent(new Event("blur"));
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(emailBlock(wrapper).exists()).toBe(false);
+		});
+
+		it("shows nothing when the window loses focus within the wait", async () => {
+			const wrapper = await mountAndClick();
+			window.dispatchEvent(new Event("blur"));
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(emailBlock(wrapper).exists()).toBe(false);
+		});
+
+		it("shows nothing for Outlook after the wait", async () => {
+			db.settings.mockResolvedValue({
+				data: { email_provider: "outlook", sign_off: "Kind regards," },
+				error: null,
+			});
+			const wrapper = await mountAndClick();
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(emailBlock(wrapper).exists()).toBe(false);
+			expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+		});
+	});
+
 	it("draws the tracker with done and current stages and nothing to click", async () => {
 		const wrapper = await mountProject();
 		const tracker = wrapper.find('ol[aria-label="Project stages"]');
@@ -926,6 +1061,7 @@ describe("ProjectDetailView", () => {
 		const retry = wrapper
 			.findAll("button")
 			.find((button) => button.text() === "Try again");
+		expect(retry?.classes()).toEqual(["btn", "btn-primary"]);
 		await retry?.trigger("click");
 		await flushPromises();
 
@@ -1572,6 +1708,10 @@ describe("ProjectDetailView", () => {
 				"Translators could not be loaded. Nothing was lost.",
 			);
 			expect(team(wrapper).find("form").exists()).toBe(false);
+			expect(button(wrapper, "Try again").classes()).toEqual([
+				"btn",
+				"btn-primary",
+			]);
 
 			await button(wrapper, "Try again").trigger("click");
 			await flushPromises();

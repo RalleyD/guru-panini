@@ -554,6 +554,7 @@ describe("ClientsView", () => {
 		const retry = wrapper
 			.findAll("button")
 			.find((button) => button.text() === "Try again");
+		expect(retry?.classes()).toContain("btn-primary");
 		await retry?.trigger("click");
 		await flushPromises();
 

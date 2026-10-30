@@ -116,7 +116,7 @@ const legend = [
 	<div v-if="loadFailed" class="card translators-message">
 		<p role="alert" class="translators-error">Translators could not be loaded. Nothing was lost.</p>
 		<div>
-			<button type="button" class="btn" @click="load">Try again</button>
+			<button type="button" class="btn btn-primary" @click="load">Try again</button>
 		</div>
 	</div>
 

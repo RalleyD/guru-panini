@@ -399,10 +399,11 @@ describe("OverviewView", () => {
 			expect(link(view, "New project")).toBeUndefined();
 
 			loads({});
-			await view
+			const retry = view
 				.findAll("button")
-				.find((b) => b.text() === "Try again")
-				?.trigger("click");
+				.find((b) => b.text() === "Try again");
+			expect(retry?.classes()).toContain("btn-primary");
+			await retry?.trigger("click");
 			await flushPromises();
 
 			expect(db.from).toHaveBeenCalledTimes(6);

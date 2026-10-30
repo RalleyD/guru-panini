@@ -375,10 +375,10 @@ added later").
   gets it added to the list. After reading a `.docx` the hint becomes "<n> words in this file.".
   Only `.docx` and `.pdf` are accepted (PDFs get no word count yet); any other file, or a `.docx`
   that cannot be read, shows "That file could not be read" / "Word and PDF files work best. You can
-  create the project now and add the file later." and the file is cleared. With no active clients,
-  "No clients yet." and an Add client link sit under the Client select. The translator is saved as
-  a confirmed allocation from today (or the due date if earlier) to the due date. After creating,
-  the owner lands on the new project's Project detail.
+  create the project now and add the file later." with **Choose another file**, and the file is
+  cleared. With no active clients, "No clients yet." and an Add client link sit under the Client
+  select. The translator is saved as a confirmed allocation from today (or the due date if earlier)
+  to the due date. After creating, the owner lands on the new project's Project detail.
 - Add client: client name, contact name, contact email. Optional: usual language pair, usual type of
   work, notes. Cover mode is not set here; it defaults to Off.
 - Add translator: name, email. Optional: language pairs, specialisms, availability.
@@ -389,6 +389,33 @@ One sheet each. Empty: Overview, Projects, Clients, Translators, Feedback log, s
 failed, export failed, file could not be read, email app did not open, offline. Phase 3 adds: assisted
 draft did not finish, cover mode paused. Pattern: say what happened, say nothing was lost, offer one
 next step.
+
+Phase 1 as built: the board's empty states are Needs you on `/` ("Nothing needs you right now."),
+`/projects`, `/clients` and `/translators` ("No projects yet", "No clients yet", "No translators yet",
+each with its primary add button), and Project detail's Feedback log card ("No feedback yet"); the
+search state is "No clients match “…”" on `/clients` and "No projects match “…”" on `/projects`, with
+Clear search. Save failures show "Your changes were not saved" in the Add client, Add translator, New
+project and Settings forms, and the one-line "Your changes were not saved. Nothing was lost. Try
+again." on Needs you items, the Feedback log, the archive controls and Project detail's steps and
+allocation editor. The export failure is in Settings' Your data card. "That file could not be read"
+sits under New project's Source file with **Choose another file** (primary), which opens the file
+picker again. Every load failure ("<X> could not be loaded. Nothing was lost.") and every Settings
+save failure has **Try again** as its primary action. The email link state applies to the default
+email app only (Gmail and Outlook open a new tab and never show it): it shows when the page neither
+loses focus nor is hidden within 2 seconds of the click. On a Needs you item, Open in email app and
+Open again show "Your email app did not open. Some devices block email links. Use Copy text, then
+paste it into your email." in the item's alert line (an alert already there, such as a failed save,
+is kept), and the item's own Copy text is the next step. On Project detail, Message client shows a
+block under the header, "Your email app did not open" with the same text and **Copy text**
+(primary), which copies `To: <contact email>`, `Subject: <project title>` and, when the sign-off is
+not empty, a blank line and the sign-off; the button then reads "Copied", or the block adds "The text
+could not be copied. Nothing was lost. Try again."; a later click that opens the app hides the block.
+The offline notice, "You seem to be offline" / "Changes cannot be saved until you are back online."
+with no button, shows at the top of the main area of every signed-in page while the browser is
+offline (not on `/sign-in`), and goes when it is back online. Pages without a phone board (Projects,
+Translators, Settings, Add client, Add translator, Sign in) use the desktop screen with the 899 px
+rules: the top bar and tab bar, the smaller padding, card radius and headings, one column, controls
+that wrap or go full width, no page-level sideways scroll, and touch targets of at least 44 px.
 
 ### Sign in (not in the wireframes)
 

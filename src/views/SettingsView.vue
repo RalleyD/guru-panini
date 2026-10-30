@@ -275,7 +275,7 @@ const supportLinks = computed(() =>
 	<div v-if="loadFailed" class="card settings-message">
 		<p role="alert" class="settings-alert">Settings could not be loaded. Nothing was lost.</p>
 		<div>
-			<button type="button" class="btn" @click="load">Try again</button>
+			<button type="button" class="btn btn-primary" @click="load">Try again</button>
 		</div>
 	</div>
 
@@ -326,7 +326,7 @@ const supportLinks = computed(() =>
 				<strong>Your changes were not saved</strong>
 				<span>Nothing was lost. Your edits are still on this page. Try again.</span>
 				<div>
-					<button type="button" class="btn" @click="retry('profile')">Try again</button>
+					<button type="button" class="btn btn-primary" @click="retry('profile')">Try again</button>
 				</div>
 			</div>
 			<p role="status" class="settings-status">{{ status.profile === "saved" ? "Saved." : "" }}</p>
@@ -382,7 +382,7 @@ const supportLinks = computed(() =>
 				<strong>Your changes were not saved</strong>
 				<span>Nothing was lost. Your edits are still on this page. Try again.</span>
 				<div>
-					<button type="button" class="btn" @click="retry('email')">Try again</button>
+					<button type="button" class="btn btn-primary" @click="retry('email')">Try again</button>
 				</div>
 			</div>
 			<p role="status" class="settings-status">{{ status.email === "saved" ? "Saved." : "" }}</p>
@@ -444,7 +444,7 @@ const supportLinks = computed(() =>
 				<strong>Your changes were not saved</strong>
 				<span>Nothing was lost. Your edits are still on this page. Try again.</span>
 				<div>
-					<button type="button" class="btn" @click="retry('followups')">Try again</button>
+					<button type="button" class="btn btn-primary" @click="retry('followups')">Try again</button>
 				</div>
 			</div>
 			<p role="status" class="settings-status">{{ status.followups === "saved" ? "Saved." : "" }}</p>
