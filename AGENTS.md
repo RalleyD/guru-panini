@@ -178,8 +178,8 @@ in `src/styles/base.css`; pages should use them rather than raw colours.
   per project and reason, so an insert that fails with `23505` means another run created it.
   `waiting_since` is when the situation started. `projects.quote_sent_at` and
   `projects.question_sent_at` are set when the owner ticks "Quote sent, not yet accepted" or
-  "Question sent, not yet answered" in Project detail's Waiting on the client group, and null means the project is not waiting on
-  the client for that reason.
+  "Question sent, not yet answered" in Project detail's Waiting on the client group, and null
+  means the project is not waiting on the client for that reason.
 - Projects are created through `public.create_project`, so the project and its translator
   allocation are saved together in one transaction. The `.docx` word count is read in the browser
   by `src/lib/docx.ts`.
