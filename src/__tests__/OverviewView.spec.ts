@@ -1,6 +1,8 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FollowUpItem } from "../lib/followUps";
 import type { Milestone } from "../lib/projects";
+import { resolveSettings } from "../lib/settings";
 import router from "../router";
 import OverviewView from "../views/OverviewView.vue";
 
@@ -14,9 +16,15 @@ const db = vi.hoisted(() => ({
 	limit: vi.fn(),
 	order: vi.fn(),
 	projects: vi.fn(),
+	refresh: vi.fn(),
 }));
 vi.mock("../lib/supabase", () => ({
 	supabase: { auth: { getSession: db.getSession }, from: db.from },
+}));
+// The rule has its own tests; here it resolves to the open items.
+vi.mock("../lib/followUps", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../lib/followUps")>()),
+	refreshFollowUps: db.refresh,
 }));
 
 type Result = { data: unknown; error: unknown };
@@ -26,6 +34,32 @@ function rows(data: unknown[]): Result {
 }
 
 const failed: Result = { data: null, error: { message: "down" } };
+
+function followUp(id: string, title: string): FollowUpItem {
+	return {
+		id,
+		reason: "question_waiting",
+		state: "ready",
+		subject: `${title}: a question for you`,
+		body: "Dear Demo Contact One,\n\nA question came up.",
+		waiting_since: "2026-10-22T09:00:00Z",
+		opened_at: null,
+		done_at: null,
+		project_title: title,
+		client_name: "Demo Legal Client",
+		contact_email: "contact-one@example.com",
+	};
+}
+
+const openItems = [
+	followUp("fu-lease", "Demo lease agreement"),
+	followUp("fu-property", "Demo property listing"),
+	followUp("fu-quarterly", "Demo quarterly report"),
+];
+
+function refreshes(items: FollowUpItem[] = openItems) {
+	db.refresh.mockResolvedValue({ items, settings: resolveSettings(null) });
+}
 
 type Allocation = {
 	id: string;
@@ -239,7 +273,7 @@ function cardTitles(view: VueWrapper, name: string) {
 
 function card(view: VueWrapper, title: string) {
 	const found = view
-		.findAll("article")
+		.findAll(".overview-card")
 		.find((a) => a.find(".overview-card-title").text() === title);
 	if (!found) throw new Error(`No card for ${title}`);
 	return found;
@@ -260,6 +294,8 @@ describe("OverviewView", () => {
 		db.limit.mockReset();
 		db.order.mockReset();
 		db.projects.mockReset();
+		db.refresh.mockReset();
+		refreshes();
 		db.from.mockReset().mockImplementation((table: string) => ({
 			select: (columns: string) => {
 				db.select(columns);
@@ -329,8 +365,14 @@ describe("OverviewView", () => {
 		finish(rows(projects));
 		await flushPromises();
 
-		expect(view.find(".overview-intro").text()).toBe("6 projects are moving.");
-		expect(headings(view)).toEqual(["Projects at a glance", "Who is on what"]);
+		expect(view.find(".overview-intro").text()).toBe(
+			"3 things need you. 6 projects are moving.",
+		);
+		expect(headings(view)).toEqual([
+			"Needs you",
+			"Projects at a glance",
+			"Who is on what",
+		]);
 	});
 
 	it.each([
@@ -366,6 +408,7 @@ describe("OverviewView", () => {
 			expect(db.from).toHaveBeenCalledTimes(6);
 			expect(view.find('[role="alert"]').exists()).toBe(false);
 			expect(headings(view)).toEqual([
+				"Needs you",
 				"Projects at a glance",
 				"Who is on what",
 			]);
@@ -377,6 +420,7 @@ describe("OverviewView", () => {
 		const view = await mountOverview();
 
 		expect(headings(view)).toEqual(["Getting started"]);
+		expect(view.find("#needs").exists()).toBe(false);
 		expect(view.text()).toContain(
 			"This list goes away once all three are done.",
 		);
@@ -426,10 +470,14 @@ describe("OverviewView", () => {
 		).toEqual(actions);
 	});
 
-	it("shows the header links, board and Who is on what once all three exist", async () => {
+	it("shows the header links, Needs you, board and Who is on what once all three exist", async () => {
 		const view = await mountOverview();
 
-		expect(headings(view)).toEqual(["Projects at a glance", "Who is on what"]);
+		expect(headings(view)).toEqual([
+			"Needs you",
+			"Projects at a glance",
+			"Who is on what",
+		]);
 		expect(view.text()).not.toContain("Getting started");
 		expect(link(view, "Add client")?.attributes("href")).toBe("/clients/new");
 		expect(link(view, "Add client")?.classes()).toEqual(["btn"]);
@@ -437,14 +485,107 @@ describe("OverviewView", () => {
 		expect(link(view, "New project")?.classes()).toContain("btn-primary");
 		expect(link(view, "View all")?.attributes("href")).toBe("/projects");
 		expect(link(view, "Translators")?.attributes("href")).toBe("/translators");
-		expect(view.text()).not.toMatch(/Needs you|Nothing needs you|Assisted/);
+		expect(view.text()).not.toMatch(
+			/Approval|Prepared reply|Open summary|Cover mode|Assisted/,
+		);
 	});
 
 	it("reads No projects are moving when every project is delivered", async () => {
 		loads({ projects: rows([brochure]) });
+		refreshes([]);
 		const view = await mountOverview();
 
-		expect(view.find(".overview-intro").text()).toBe("No projects are moving.");
+		expect(view.find(".overview-intro").text()).toBe(
+			"Nothing needs you right now. No projects are moving.",
+		);
+	});
+
+	it("runs the follow-up rule before its own loads", async () => {
+		db.refresh.mockImplementation(async () => {
+			expect(db.from).not.toHaveBeenCalled();
+			return { items: openItems, settings: resolveSettings(null) };
+		});
+		await mountOverview();
+
+		expect(db.refresh).toHaveBeenCalledTimes(1);
+		expect(db.from).toHaveBeenCalledTimes(3);
+		expect(db.refresh.mock.invocationCallOrder[0]).toBeLessThan(
+			db.from.mock.invocationCallOrder[0],
+		);
+	});
+
+	it("shows the error with Try again when the follow-up refresh fails, and loads again", async () => {
+		db.refresh.mockRejectedValueOnce({ message: "down" });
+		const view = await mountOverview();
+
+		expect(view.find('[role="alert"]').text()).toBe(
+			"Overview could not be loaded. Nothing was lost.",
+		);
+		expect(headings(view)).toEqual([]);
+		expect(view.find(".overview-intro").exists()).toBe(false);
+		expect(db.from).not.toHaveBeenCalled();
+
+		await view
+			.findAll("button")
+			.find((b) => b.text() === "Try again")
+			?.trigger("click");
+		await flushPromises();
+
+		expect(db.refresh).toHaveBeenCalledTimes(2);
+		expect(view.find('[role="alert"]').exists()).toBe(false);
+		expect(headings(view)[0]).toBe("Needs you");
+	});
+
+	it("shows Needs you between the header and the board, with the items and their count", async () => {
+		const view = await mountOverview();
+
+		const sections = view.findAll("section[aria-labelledby]");
+		expect(sections[0].attributes("aria-labelledby")).toBe("needs-h");
+		expect(sections[1].attributes("aria-labelledby")).toBe("board-h");
+		expect(
+			sections[0].findAll("article .needs-who").map((who) => who.text()),
+		).toEqual([
+			"Demo Legal Client · Demo lease agreement",
+			"Demo Legal Client · Demo property listing",
+			"Demo Legal Client · Demo quarterly report",
+		]);
+	});
+
+	it("drops the header count when an item is marked as sent", async () => {
+		refreshes([
+			{ ...openItems[0], state: "opened", opened_at: "2026-10-29T09:00:00Z" },
+			openItems[1],
+		]);
+		const view = await mountOverview();
+		db.from.mockReturnValue({
+			update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+		});
+
+		expect(view.find(".overview-intro").text()).toBe(
+			"2 things need you. 6 projects are moving.",
+		);
+		await view
+			.findAll("button")
+			.find((b) => b.text().startsWith("Mark as sent"))
+			?.trigger("click");
+		await flushPromises();
+
+		expect(view.find(".overview-intro").text()).toBe(
+			"1 thing needs you. 6 projects are moving.",
+		);
+		expect(view.findAll("article .needs-who")).toHaveLength(1);
+	});
+
+	it("shows the empty Needs you message and header with no items", async () => {
+		refreshes([]);
+		const view = await mountOverview();
+
+		expect(view.find(".needs-empty").text()).toBe(
+			"Nothing needs you right now. Projects are moving, and anything new will appear here.",
+		);
+		expect(view.find(".overview-intro").text()).toBe(
+			"Nothing needs you right now. 6 projects are moving.",
+		);
 	});
 
 	it("places each project in its column, counted and sorted soonest due first", async () => {
@@ -535,7 +676,7 @@ describe("OverviewView", () => {
 		const view = await mountOverview();
 
 		const withChip = view
-			.findAll("article")
+			.findAll(".overview-card")
 			.filter((a) => a.find(".chip-attention").exists())
 			.map((a) => a.find(".overview-card-title").text());
 		expect(withChip).toEqual([

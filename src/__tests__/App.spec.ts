@@ -21,6 +21,16 @@ vi.mock("../lib/supabase", () => ({
 	},
 }));
 
+// The Overview runs the follow-up rule first; it has its own tests and finds nothing here.
+vi.mock("../lib/followUps", async (importOriginal) => {
+	const { resolveSettings } = await import("../lib/settings");
+	return {
+		...(await importOriginal<typeof import("../lib/followUps")>()),
+		refreshFollowUps: () =>
+			Promise.resolve({ items: [], settings: resolveSettings(null) }),
+	};
+});
+
 function noRows() {
 	const result = Promise.resolve({ data: [], error: null });
 	return {
