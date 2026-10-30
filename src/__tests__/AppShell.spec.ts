@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppShell from "../components/AppShell.vue";
 import router from "../router";
 
@@ -25,6 +25,10 @@ describe("AppShell", () => {
 		});
 		await router.push("/");
 		await router.isReady();
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
 	});
 
 	it("shows the agency name as the brand in the sidebar and the top bar", () => {
@@ -230,6 +234,47 @@ describe("AppShell", () => {
 		]);
 		expect(actions[1].element.tagName).toBe("BUTTON");
 		expect(actions[1].text()).toBe("");
+	});
+
+	it("shows the offline notice in main before the page when offline at mount", () => {
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+		const wrapper = mount(AppShell, {
+			props: { agencyName: "Demo Agency" },
+			slots: { default: "<h1>Demo page</h1>" },
+			global: { plugins: [router] },
+		});
+		const main = wrapper.find("main");
+		const status = main.find('[role="status"]');
+
+		expect(main.element.firstElementChild).toBe(status.element);
+		expect(status.find("strong").text()).toBe("You seem to be offline");
+		expect(status.text()).toContain(
+			"Changes cannot be saved until you are back online.",
+		);
+		expect(
+			status.element.compareDocumentPosition(main.find("h1").element) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(status.find("button").exists()).toBe(false);
+	});
+
+	it("shows the offline notice after an offline event and hides it after online", async () => {
+		const wrapper = mountShell(0);
+		const status = wrapper.find('main [role="status"]');
+
+		expect(status.exists()).toBe(true);
+		expect(status.text()).toBe("");
+
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+		window.dispatchEvent(new Event("offline"));
+		await flushPromises();
+		expect(status.text()).toContain("You seem to be offline");
+
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+		window.dispatchEvent(new Event("online"));
+		await flushPromises();
+		expect(status.text()).toBe("");
+		expect(wrapper.find('main [role="status"]').exists()).toBe(true);
 	});
 
 	it("emits sign-out from either Sign out button", async () => {

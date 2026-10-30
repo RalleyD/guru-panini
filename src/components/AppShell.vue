@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRoute } from "vue-router";
+import OfflineNotice from "./OfflineNotice.vue";
 
 withDefaults(defineProps<{ agencyName: string; needsYouCount?: number }>(), {
 	needsYouCount: 0,
@@ -212,6 +213,7 @@ const signOutIcon =
 		</nav>
 
 		<main class="shell-main">
+			<OfflineNotice />
 			<slot />
 		</main>
 
