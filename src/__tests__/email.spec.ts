@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	composeUrl,
+	emailAppWaitMs,
 	opensInNewTab,
 	reportProblemSubject,
 	supportAddress,
 	supportSubject,
+	watchEmailApp,
 	withSignOff,
 } from "../lib/email";
 
@@ -93,5 +95,82 @@ describe("support constants", () => {
 		expect(supportAddress).toBe("");
 		expect(supportSubject).toBe("Support request");
 		expect(reportProblemSubject).toBe("Something looks wrong");
+	});
+});
+
+describe("watchEmailApp", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
+
+	// Records what the watch resolved to, so a test can check it before and after the wait.
+	function watch() {
+		const result: { opened?: boolean } = {};
+		watchEmailApp().then((opened) => {
+			result.opened = opened;
+		});
+		return result;
+	}
+
+	it("waits 2000 ms by default", () => {
+		expect(emailAppWaitMs).toBe(2000);
+	});
+
+	it("resolves false once the wait passes with no blur or hiding", async () => {
+		const result = watch();
+
+		await vi.advanceTimersByTimeAsync(1999);
+		expect(result.opened).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(result.opened).toBe(false);
+	});
+
+	it("resolves true as soon as the window loses focus", async () => {
+		const result = watch();
+
+		await vi.advanceTimersByTimeAsync(500);
+		window.dispatchEvent(new Event("blur"));
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(result.opened).toBe(true);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("resolves true when the page is hidden, but not on a visible change", async () => {
+		const state = vi.spyOn(document, "visibilityState", "get");
+		const result = watch();
+
+		state.mockReturnValue("visible");
+		document.dispatchEvent(new Event("visibilitychange"));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(result.opened).toBeUndefined();
+
+		state.mockReturnValue("hidden");
+		document.dispatchEvent(new Event("visibilitychange"));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(result.opened).toBe(true);
+	});
+
+	it("changes nothing on a blur after it resolved, and removes its listeners", async () => {
+		const removeWindow = vi.spyOn(window, "removeEventListener");
+		const removeDocument = vi.spyOn(document, "removeEventListener");
+		const result = watch();
+
+		await vi.advanceTimersByTimeAsync(emailAppWaitMs);
+		expect(result.opened).toBe(false);
+		window.dispatchEvent(new Event("blur"));
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(result.opened).toBe(false);
+		expect(removeWindow).toHaveBeenCalledWith("blur", expect.any(Function));
+		expect(removeDocument).toHaveBeenCalledWith(
+			"visibilitychange",
+			expect.any(Function),
+		);
 	});
 });
