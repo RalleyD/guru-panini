@@ -190,7 +190,18 @@ function stageChip(wrapper: Wrapper) {
 }
 
 function stepRows(wrapper: Wrapper) {
-	return wrapper.findAll(".project-step");
+	return wrapper.findAll(".project-now-column > .project-step");
+}
+
+function waitingRows(wrapper: Wrapper) {
+	return wrapper.findAll(".project-waiting .project-step");
+}
+
+function waitingBox(wrapper: Wrapper, label: string) {
+	const row = waitingRows(wrapper).find((r) =>
+		r.find(".project-step-label").text().startsWith(label),
+	);
+	return row?.find("input") as ReturnType<Wrapper["find"]>;
 }
 
 function checkbox(wrapper: Wrapper, label: string) {
@@ -535,6 +546,125 @@ describe("ProjectDetailView", () => {
 
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 		expect(stageChip(wrapper).text()).toBe("With client");
+	});
+
+	describe("waiting on the client", () => {
+		function waiting(quote: string | null, question: string | null) {
+			return { quote_sent_at: quote, question_sent_at: question };
+		}
+
+		function rows(wrapper: Wrapper) {
+			return waitingRows(wrapper).map((row) => ({
+				label: row.find(".project-step-label").text(),
+				date: row.find(".project-step-date").exists()
+					? row.find(".project-step-date").text()
+					: null,
+				checked: (row.find("input").element as HTMLInputElement).checked,
+			}));
+		}
+
+		beforeEach(() => {
+			loads({
+				data: project(waiting(null, "2026-10-23T09:00:00Z")),
+				error: null,
+			});
+		});
+
+		it("selects both columns and shows the group below the steps, with Since on a ticked box", async () => {
+			const wrapper = await mountProject();
+			const group = wrapper.find("fieldset.project-waiting");
+
+			expect(chains.projects.select.mock.calls[0][0]).toContain(
+				"notes, quote_sent_at, question_sent_at, client:clients (",
+			);
+			expect(group.find("legend").text()).toBe("Waiting on the client");
+			expect(
+				group.element.parentElement?.querySelector("h2")?.textContent,
+			).toBe("Next steps");
+			expect(group.element.previousElementSibling?.classList).toContain(
+				"project-step",
+			);
+			expect(rows(wrapper)).toEqual([
+				{ label: "Quote sent, not yet accepted", date: null, checked: false },
+				{
+					label: "Question sent, not yet answered",
+					date: "Since 23 Oct 2026",
+					checked: true,
+				},
+			]);
+			expect(waitingRows(wrapper)[0].element.tagName).toBe("LABEL");
+		});
+
+		it("saves a ticked box as now, disabled while saving, and shows Since", async () => {
+			let finish: (value: Result) => void = () => {};
+			db.single.mockReturnValue(
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+			);
+			const wrapper = await mountProject();
+			const quote = waitingBox(wrapper, "Quote sent");
+
+			await quote.setValue(true);
+
+			expect(db.from).toHaveBeenLastCalledWith("projects");
+			expect(db.update).toHaveBeenCalledWith({
+				quote_sent_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+			});
+			expect(chains.projects.eq).toHaveBeenCalledWith("id", projectId);
+			expect(chains.projects.select).toHaveBeenCalledWith(
+				"quote_sent_at, question_sent_at",
+			);
+			expect(quote.attributes("disabled")).toBeDefined();
+
+			finish({
+				data: waiting("2026-10-30T10:00:00Z", "2026-10-23T09:00:00Z"),
+				error: null,
+			});
+			await flushPromises();
+
+			expect(quote.attributes("disabled")).toBeUndefined();
+			expect(document.activeElement).toBe(quote.element);
+			expect(rows(wrapper)[0]).toEqual({
+				label: "Quote sent, not yet accepted",
+				date: "Since 30 Oct 2026",
+				checked: true,
+			});
+		});
+
+		it("saves null when a box is unticked and drops its Since line", async () => {
+			db.single.mockResolvedValue({ data: waiting(null, null), error: null });
+			const wrapper = await mountProject();
+
+			await waitingBox(wrapper, "Question sent").setValue(false);
+			await flushPromises();
+
+			expect(db.update).toHaveBeenCalledWith({ question_sent_at: null });
+			expect(rows(wrapper)[1]).toEqual({
+				label: "Question sent, not yet answered",
+				date: null,
+				checked: false,
+			});
+		});
+
+		it("puts the box back and shows the save alert when a save fails", async () => {
+			db.single.mockResolvedValue({ data: null, error: { message: "down" } });
+			const wrapper = await mountProject();
+			const question = waitingBox(wrapper, "Question sent");
+
+			await question.setValue(false);
+			await flushPromises();
+
+			expect((question.element as HTMLInputElement).checked).toBe(true);
+			expect(question.attributes("disabled")).toBeUndefined();
+			expect(document.activeElement).toBe(question.element);
+			expect(rows(wrapper)[1].date).toBe("Since 23 Oct 2026");
+			const alert = wrapper.find('#now [role="alert"]');
+			expect(alert.text()).toBe(
+				"Your changes were not saved. Nothing was lost. Try again.",
+			);
+			expect(alert.element.previousElementSibling?.tagName).toBe("FIELDSET");
+		});
 	});
 
 	it.each([
