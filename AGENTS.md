@@ -65,8 +65,9 @@ The app lives at the repo root: `index.html` loads `src/main.ts`, which mounts `
 the router from `src/router/index.ts` once the first route guard has run. `src/App.vue` renders
 `/sign-in` on its own and wraps every other page in `src/components/AppShell.vue` (sidebar on
 desktop, top bar and bottom tab bar below 900 px, the `needsYouCount` prop for the Overview badge,
-the `agencyName` prop for the brand text, and a `sign-out` event that `App.vue` handles). The shell
-does not talk to Supabase: `App.vue` loads `agency_name` from the owner's settings row each time a
+the `agencyName` prop for the brand text, a `sign-out` event that `App.vue` handles, and
+`src/components/OfflineNotice.vue` as the first child of `<main class="shell-main">`, which shows
+"You seem to be offline" while `navigator.onLine` is false). The shell does not talk to Supabase: `App.vue` loads `agency_name` from the owner's settings row each time a
 signed-in route shows and passes it through the shared `agencyName` ref in `src/lib/settings.ts`
 (empty until the load ends, "guru-panini" when the name is empty or the load fails); the Settings
 page updates that ref after a save. `App.vue` also passes the shared `needsYouCount` from
@@ -91,6 +92,9 @@ are in `src/views/`; Project detail is `/projects/:id` (`src/views/ProjectDetail
   sign-off; Gmail and Outlook links get `target="_blank"` and `rel="noopener noreferrer"` through
   `newTabAttrs`. The
   support address and subjects are constants there too. Never hand-build a `mailto:` link.
+  Default-app links to a client (Needs you's Open in email app and Open again, Project detail's
+  Message client) call `watchEmailApp()` on click; when the page neither loses focus nor is hidden
+  within `emailAppWaitMs` (2 s), they show the "Your email app did not open" state with Copy text.
 - The project stage rules are in `src/lib/projects.ts`: `milestoneLabels`, `projectStage` (the six
   stages, done count and board column from allocations and steps), `columnChipClasses`,
   `documentTypeChipClasses` and `formatDate`. Pages that show a stage, column, progress or project
