@@ -99,15 +99,39 @@ First run (`MainFirstRun`): the body is replaced by a "Getting started" checklis
 (Add a client, Add a translator, Create a project). Done steps show a tick. The list disappears once
 all three are done.
 
-Phase 1 as built (`/`): the page loads the owner's non-archived clients, translators and projects
-together. The header always shows today's local date ("Thursday 29 October") and a greeting by the
-local hour ("Good morning." before 12:00, "Good afternoon." to 18:00, "Good evening." after); the
-sentence and the Add client and New project buttons wait for the loads. Without Needs you the
-sentence counts the non-archived projects that are not Delivered: "No projects are moving.", "1
-project is moving." or "<n> projects are moving.". It is first run while there is no non-archived
+Phase 1 as built (`/`): the page first runs the follow-up due rule (see "Rules the screens rely
+on"), then loads the owner's non-archived clients, translators and projects together, so the board's
+Follow up chips agree with Needs you. The header always shows today's local date ("Thursday 29
+October") and a greeting by the local hour ("Good morning." before 12:00, "Good afternoon." to 18:00,
+"Good evening." after); the sentence and the Add client and New project buttons wait for the loads.
+The sentence is the Needs you count ("Nothing needs you right now.", "1 thing needs you." or "<n>
+things need you.") followed by the non-archived projects that are not Delivered: "No projects are
+moving.", "1 project is moving." or "<n> projects are moving.". It is first run while there is no non-archived
 client, translator or project: then the header shows "Three small steps and you are ready to
 start.", no buttons, and only the "Getting started" card, each step marked Done once a non-archived
-row of its kind exists (so archiving every client brings the list back). Otherwise **Projects at a
+row of its kind exists (so archiving every client brings the list back). Otherwise **Needs you** sits
+between the header and Projects at a glance, with the note "Opening your email app does not send
+anything. A reply stays here until you mark it as sent." It lists the open follow-ups (ready or
+opened), longest waiting first, then by project title; with none it says "Nothing needs you right
+now. Projects are moving, and anything new will appear here." Each item has a "Follow-up" chip
+(plus "Opened, not marked as sent" once opened), "<client> · <project>" as plain text, the reason
+line ("Draft sent 6 days ago, no feedback yet.", "Quote sent 8 days ago, not yet accepted.",
+"Question sent 7 days ago, not yet answered.", counted in calendar days from when the situation
+started), the actions, and a "Reminder text" box with the second paragraph of the message. A ready
+item offers **Open in email app** and **Copy text**; an opened one **Mark as sent**, **Open again**
+and **Copy text**, and the line "Opened today. Opening your email app does not send anything, so
+this stays here until you mark it as sent." ("Opened yesterday" or "Opened <date>" by the day it was
+opened). Each action's
+accessible name ends with the project title. The email link goes to the client's contact email with
+the stored subject and body and the current sign-off, by the email setting; following it on a ready
+item saves it as opened (focus stays on the link, now Open again); Open again saves nothing. Copy
+text copies the subject, a blank line and the signed body, and the button reads "Copied" (or "The
+text could not be copied. Nothing was lost. Try again."). Mark as sent saves the item as done, so it
+leaves the list, the sentence and the badge at once and focus moves to the "Needs you" heading;
+because that restarts the clock it does not come back on reload. A failed save leaves the item as it
+was with "Your changes were not saved. Nothing was lost. Try again." There are no Approval rows or
+cover strip. The **Overview badge** in the sidebar and the tab bar shows the number of open items
+and is refreshed on every page change between signed-in pages; it is hidden at 0. **Projects at a
 glance** shows every non-archived project once, in the column its stage gives (the rule Project
 detail uses), soonest due first then by title; every column shows its count, and an empty column
 shows "0". A card is one link to Project detail and shows the client, a "Follow up" chip (the
@@ -118,8 +142,8 @@ step was ticked>". The board scrolls sideways inside its own focusable region be
 is on what** reads "Current workload" and lists the non-archived translators by name, each with
 the Translators page's avatar colour, pairs and specialisms, and the Translators page's active
 project count, with a bar relative to the busiest translator listed (no capacity is stored). If a
-load fails: "Overview could not be loaded. Nothing was lost." with Try again. Needs you, its empty
-message and the Overview badge arrive with the Needs you job.
+load fails, the rule's run included: "Overview could not be loaded. Nothing was lost." with Try
+again, and no Needs you card.
 
 ### Projects list (`Projects`, `ProjectsP1`)
 
@@ -187,9 +211,12 @@ Draft → In translation, Review → In review, Client feedback and Delivery →
 "Delivered" only once every stage is done, including the Delivered step. Next steps lists the four
 milestone steps "Draft finished", "Review finished", "Client feedback dealt with" and "Delivered",
 then any free-form steps (by due date, undated last) with a "By <date>" line; free-form steps are
-shown and can be ticked but there is no control to add, edit or delete them yet. Ticking saves at
-once; a failed save puts the checkbox back and says "Your changes were not saved. Nothing was lost.
-Try again." Needs attention shows "<n> open feedback point(s)" with a **See feedback** link to the
+shown and can be ticked but there is no control to add, edit or delete them yet. Below the steps, a
+**Waiting on the client** group (not drawn) has two checkboxes, "Quote sent, not yet accepted" and
+"Question sent, not yet answered"; ticking one records now as when it was sent and shows "Since <date>"
+under it, and unticking it means the project is no longer waiting for that reason. They start and end
+two of the follow-up due situations. Ticking saves at once; a failed save puts the checkbox back and
+says "Your changes were not saved. Nothing was lost. Try again." Needs attention shows "<n> open feedback point(s)" with a **See feedback** link to the
 Feedback log, otherwise "Nothing needs attention." The Feedback log card sits between the Now card
 and the three cards. Its filter pills read "All <n>", "Open <n>" and "Applied <n>", counted over all
 of the project's entries, and filter without a new request. The add row is the text field, the
@@ -245,7 +272,8 @@ a Back to projects link.
 - Phase 1 as built: the list has no Last contact column and the panel no "Prefers" row (there is no
   data for either yet). "How they like it written" shows the writing preferences and notes as text,
   then the glossary chip. History rows show the due date; stages come with Project detail. The
-  "waiting to hear from them" box arrives with the Needs you job. A project is active when it is
+  "waiting to hear from them" box is not built yet; follow-ups are handled in the Overview's Needs
+  you. A project is active when it is
   neither archived nor Delivered (the Projects list's Active filter), and the list's Work column
   ("N active" / "None active") uses the same rule. Below History, a client with active projects shows
   only "To archive this client, finish or archive its N active project(s) first. Archiving hides a
@@ -392,6 +420,21 @@ quote was sent and not accepted; a question to the client is unanswered. Each si
 reminder text in Settings. Marking a reminder as sent restarts the clock. The item leaves Needs you
 when the client replies or the owner marks the project as no longer waiting.
 
+As built: the rule runs in the browser, on the Overview before it loads and on every change between
+signed-in pages; there is no server schedule. Only projects that are neither archived nor Delivered
+can be waiting. A draft is waiting from the moment Review finished is ticked, until Client feedback
+dealt with is ticked or a Client feedback entry is logged at or after that moment. A quote or a
+question is waiting from the moment its Waiting on the client box on Project detail is ticked, until
+it is unticked. The clock starts at that moment, or at the last time a reminder for the same reason
+on that project was marked as sent if that is later, and the item is due once N calendar days have
+passed (5 days from 25 Oct is due on 30 Oct). A due situation gets one Needs you item, never two:
+the subject is "<project>: draft for your comments", "<project>: your quote" or "<project>: a
+question for you", and the message is that reason's reminder text with the contact name, the
+project title and the date the situation started ("20 Oct 2026") filled in; the sign-off is added
+when the email is opened or the text copied. When a situation ends (feedback logged, Client
+feedback dealt with ticked, the box unticked, the project Delivered) its open item is closed and
+leaves Needs you and every Follow up chip. Items are closed, never deleted.
+
 **Archiving, not deleting.** Clients, projects and translators are archived, never deleted, from the
 UI. Archived records disappear from lists and pickers, keep their history, and come back from the
 Archived filter. A client can be archived only when it has no active projects; a translator only when
@@ -512,7 +555,10 @@ Sketch only; the schema is the build's job.
    Project detail (the Change allocation editor) were not drawn either; they are built as described
    under Project detail above and await the owner's review. Nor was how a feedback entry goes from
    Open to Applied: the Feedback log's Mark as applied / Mark as open buttons are built as described
-   under Project detail above and await the owner's review.
+   under Project detail above and await the owner's review. There was no control for "a quote was
+   sent" or "a question was asked" either: the Waiting on the client group in Project detail's Now
+   card is built as described under Project detail above, so two of the three follow-up situations
+   can start; its placement and wording await the owner's review.
 3. **Next steps wording.** The wireframe shows two free-form steps; the real list also carries the
    milestone steps (Draft finished, Review finished, Client feedback dealt with, Delivered).
 4. **Not designed:** notification emails, any Dutch interface. The sign-in page was built without a
