@@ -515,7 +515,10 @@ function avatarClass(index: number): string {
 	gap: 8px;
 }
 
+/* The padding gives the link itself a 44 px target; the negative margin keeps the card's spacing. */
 .overview-card-title {
+	padding: 12px 0;
+	margin: -12px 0;
 	color: var(--color-ink);
 	font-size: 15px;
 	font-weight: 500;
