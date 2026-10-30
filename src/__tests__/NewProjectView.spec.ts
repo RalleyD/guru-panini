@@ -427,6 +427,28 @@ describe("NewProjectView", () => {
 		},
 	);
 
+	it("opens the Source file picker from Choose another file after a file that cannot be read", async () => {
+		wrapper = await mountForm();
+		const input = fieldFor(wrapper, "Source file");
+		const click = vi
+			.spyOn(input.element as HTMLInputElement, "click")
+			.mockImplementation(() => {});
+
+		await chooseFile(wrapper, new File(["Demo notes"], "demo.txt"));
+
+		const block = wrapper.find("#new-project-file-error");
+		expect(block.find("strong").text()).toBe("That file could not be read");
+		const choose = block
+			.findAll("button")
+			.find((b) => b.text() === "Choose another file");
+		expect(choose?.attributes("type")).toBe("button");
+		expect(choose?.classes()).toContain("btn-primary");
+
+		await choose?.trigger("click");
+
+		expect(click).toHaveBeenCalledTimes(1);
+	});
+
 	it("disables Create project while saving", async () => {
 		let finish: (value: unknown) => void = () => {};
 		db.rpc.mockReturnValue(
@@ -518,6 +540,7 @@ describe("NewProjectView", () => {
 		const retry = wrapper
 			.findAll("button")
 			.find((b) => b.text() === "Try again");
+		expect(retry?.classes()).toContain("btn-primary");
 		await retry?.trigger("click");
 		await flushPromises();
 

@@ -121,7 +121,7 @@ async function showMore() {
 	<div v-if="loadFailed" class="card projects-message">
 		<p role="alert" class="projects-error">Projects could not be loaded. Nothing was lost.</p>
 		<div>
-			<button type="button" class="btn" @click="load">Try again</button>
+			<button type="button" class="btn btn-primary" @click="load">Try again</button>
 		</div>
 	</div>
 

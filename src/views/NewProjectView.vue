@@ -59,6 +59,7 @@ const fileUnreadable = ref(false);
 const saveFailed = ref(false);
 const pending = ref(false);
 const formEl = ref<HTMLFormElement>();
+const fileInput = ref<HTMLInputElement>();
 // The last uploaded file, so a retry after a failed save does not upload it again.
 let uploaded: { file: File; path: string } | undefined;
 
@@ -207,7 +208,7 @@ async function save(
 	<div v-if="loadFailed" class="card new-project-load-error">
 		<p role="alert" class="new-project-alert">Clients and translators could not be loaded. Nothing was lost.</p>
 		<div>
-			<button type="button" class="btn" @click="load">Try again</button>
+			<button type="button" class="btn btn-primary" @click="load">Try again</button>
 		</div>
 	</div>
 
@@ -307,6 +308,7 @@ async function save(
 				<label for="new-project-file" class="field-label">Source file</label>
 				<input
 					id="new-project-file"
+					ref="fileInput"
 					class="field new-project-file"
 					type="file"
 					accept=".docx,.pdf"
@@ -323,6 +325,9 @@ async function save(
 				<div v-if="fileUnreadable" id="new-project-file-error" role="alert" class="new-project-alert new-project-message">
 					<strong>That file could not be read</strong>
 					<span>Word and PDF files work best. You can create the project now and add the file later.</span>
+					<div class="new-project-alert-actions">
+						<button type="button" class="btn btn-primary" @click="fileInput?.click()">Choose another file</button>
+					</div>
 				</div>
 			</div>
 			<div class="new-project-field">
@@ -467,6 +472,10 @@ async function save(
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
+}
+
+.new-project-alert-actions {
+	margin-top: 8px;
 }
 
 .new-project-actions {

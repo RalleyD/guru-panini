@@ -570,6 +570,7 @@ describe("ProjectsView", () => {
 			"Projects could not be loaded. Nothing was lost.",
 		);
 		expect(view.find(".projects-list").exists()).toBe(false);
+		expect(button(view, "Try again")?.classes()).toContain("btn-primary");
 
 		await button(view, "Try again")?.trigger("click");
 		await flushPromises();

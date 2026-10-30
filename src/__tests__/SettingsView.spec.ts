@@ -264,6 +264,7 @@ describe("SettingsView", () => {
 		const retry = wrapper
 			.findAll("button")
 			.find((b) => b.text() === "Try again");
+		expect(retry?.classes()).toContain("btn-primary");
 		await retry?.trigger("click");
 		await flushPromises();
 
@@ -381,6 +382,8 @@ describe("SettingsView", () => {
 		expect(
 			(fieldFor(wrapper, "Your name").element as HTMLInputElement).value,
 		).toBe("Demo Renamed Owner");
+		expect(alert.find("button").text()).toBe("Try again");
+		expect(alert.find("button").classes()).toContain("btn-primary");
 
 		await alert.find("button").trigger("click");
 		await flushPromises();
