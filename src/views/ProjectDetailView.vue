@@ -14,7 +14,13 @@ import {
 } from "../lib/allocations";
 import { archiveRow } from "../lib/archive";
 import { longPairLabel, shortPairLabel } from "../lib/clients";
-import { composeUrl, newTabAttrs } from "../lib/email";
+import {
+	composeUrl,
+	newTabAttrs,
+	opensInNewTab,
+	watchEmailApp,
+	withSignOff,
+} from "../lib/email";
 import { feedbackColumns, feedbackCounts } from "../lib/feedback";
 import {
 	columnChipClasses,
@@ -137,6 +143,33 @@ const messageClient = computed(() => {
 		...newTabAttrs(email_provider),
 	};
 });
+
+// Shown when a default-app Message client link opened nothing; Copy text is the next step.
+const emailAppFailed = ref(false);
+const copyStatus = ref<"copied" | "failed">();
+
+async function watchMessageClient() {
+	if (opensInNewTab(emailSettings.value.email_provider)) return;
+	emailAppFailed.value = !(await watchEmailApp());
+	copyStatus.value = undefined;
+}
+
+async function copyMessage() {
+	if (!project.value) return;
+	const { contact_email } = project.value.client;
+	try {
+		await navigator.clipboard.writeText(
+			withSignOff(
+				`To: ${contact_email}\nSubject: ${project.value.title}`,
+				emailSettings.value.sign_off,
+			),
+		);
+	} catch {
+		copyStatus.value = "failed";
+		return;
+	}
+	copyStatus.value = "copied";
+}
 
 // Milestones in label order, then free-form steps by due date (no date last), then creation.
 const stepRows = computed((): StepRow[] => {
@@ -428,7 +461,7 @@ async function archiveProject(): Promise<boolean> {
 	<div v-else-if="loadFailed" class="card project-message">
 		<p role="alert" class="project-alert">This project could not be loaded. Nothing was lost.</p>
 		<div>
-			<button type="button" class="btn" @click="load">Try again</button>
+			<button type="button" class="btn btn-primary" @click="load">Try again</button>
 		</div>
 	</div>
 
@@ -459,8 +492,19 @@ async function archiveProject(): Promise<boolean> {
 					<span class="project-words">{{ wordsLine }}</span>
 				</div>
 			</div>
-			<a class="btn" v-bind="messageClient">Message client</a>
+			<a class="btn" v-bind="messageClient" @click="watchMessageClient">Message client</a>
 		</header>
+
+		<div v-if="emailAppFailed" role="alert" class="project-email-error">
+			<strong>Your email app did not open</strong>
+			<span>Some devices block email links. Use Copy text, then paste it into your email.</span>
+			<span v-if="copyStatus === 'failed'">The text could not be copied. Nothing was lost. Try again.</span>
+			<div>
+				<button type="button" class="btn btn-primary" @click="copyMessage">
+					{{ copyStatus === "copied" ? "Copied" : "Copy text" }}
+				</button>
+			</div>
+		</div>
 
 		<section id="now" aria-label="Where this project is" class="card project-now">
 			<ol aria-label="Project stages" class="project-stages">
@@ -606,7 +650,7 @@ async function archiveProject(): Promise<boolean> {
 						<div v-if="translatorsFailed" class="project-editor-message">
 							<p role="alert" class="project-alert">Translators could not be loaded. Nothing was lost.</p>
 							<div>
-								<button type="button" class="btn" @click="loadTranslators">Try again</button>
+								<button type="button" class="btn btn-primary" @click="loadTranslators">Try again</button>
 							</div>
 						</div>
 						<p v-else-if="translators && translators.length === 0" class="project-no-translators">
@@ -754,6 +798,20 @@ async function archiveProject(): Promise<boolean> {
 	border-radius: var(--radius-field);
 	background: var(--color-attention-tint);
 	color: var(--color-attention-ink);
+}
+
+.project-email-error {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 10px 14px;
+	border-radius: var(--radius-field);
+	background: var(--color-attention-tint);
+	color: var(--color-attention-ink);
+}
+
+.project-email-error div {
+	margin-top: 8px;
 }
 
 .project-breadcrumb {
