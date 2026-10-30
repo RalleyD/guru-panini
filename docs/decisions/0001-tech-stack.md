@@ -112,7 +112,9 @@ claimed elsewhere). The design does not depend on either figure.
   least certain part: **spike it early**.
 - The phase 1 `.docx` word count is read in the browser (`fflate` and `DOMParser`); text extraction
   for the assistant stays server-side.
-- Excel and CSV export: `exceljs` or `fflate` in the browser, or an Edge Function for zipped CSV.
+- Excel and CSV export is built in the browser with `fflate` (`src/lib/export.ts`): a zip of CSV
+  files and a hand-written minimal `.xlsx` (SpreadsheetML parts zipped with `fflate`), with no Edge
+  Function and no `exceljs`. The tables are read with the owner's session, so RLS scopes the export.
 
 ## Open questions
 

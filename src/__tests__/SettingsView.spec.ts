@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { localDate } from "../lib/allocations";
 import { agencyName, defaultReminderTexts } from "../lib/settings";
 import router from "../router";
 import SettingsView from "../views/SettingsView.vue";
@@ -12,6 +13,7 @@ const db = vi.hoisted(() => ({
 	storageFrom: vi.fn(),
 	upload: vi.fn(),
 	createSignedUrl: vi.fn(),
+	range: vi.fn(),
 }));
 vi.mock("../lib/supabase", () => ({
 	supabase: {
@@ -99,10 +101,19 @@ describe("SettingsView", () => {
 		});
 		db.maybeSingle.mockReset().mockResolvedValue({ data: row, error: null });
 		db.upsert.mockReset().mockResolvedValue({ data: null, error: null });
-		db.from.mockReset().mockReturnValue({
-			select: () => ({ maybeSingle: db.maybeSingle }),
+		db.range.mockReset().mockResolvedValue({ data: [], error: null });
+		// The export reads each table with select().order().order().range(from, to).
+		db.from.mockReset().mockImplementation((table: string) => ({
+			select: () => {
+				const query = {
+					maybeSingle: db.maybeSingle,
+					order: () => query,
+					range: (from: number, to: number) => db.range(table, from, to),
+				};
+				return query;
+			},
 			upsert: db.upsert,
-		});
+		}));
 		db.upload.mockReset().mockResolvedValue({ data: {}, error: null });
 		db.createSignedUrl.mockReset().mockResolvedValue({
 			data: { signedUrl: "https://example.com/signed.png" },
@@ -115,7 +126,7 @@ describe("SettingsView", () => {
 		agencyName.value = "";
 	});
 
-	it("shows the header and the four cards in order, with no Your data or Cover mode", async () => {
+	it("shows the header and the five cards in order, with no Cover mode", async () => {
 		wrapper = await mountSettings();
 
 		expect(wrapper.find("h1").text()).toBe("Settings");
@@ -124,16 +135,16 @@ describe("SettingsView", () => {
 			"Profile",
 			"Email",
 			"Follow-ups",
+			"Your data",
 			"Support",
 		]);
 		expect(wrapper.findAll("section").map((s) => s.attributes("id"))).toEqual([
 			"profile",
 			"email",
 			"followups",
+			"data",
 			"support",
 		]);
-		expect(wrapper.text()).not.toContain("Your data");
-		expect(wrapper.text()).not.toContain("Export");
 		expect(wrapper.text()).not.toContain("Cover mode");
 	});
 
@@ -258,7 +269,7 @@ describe("SettingsView", () => {
 
 		expect(db.maybeSingle).toHaveBeenCalledTimes(2);
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-		expect(wrapper.findAll("h2")).toHaveLength(4);
+		expect(wrapper.findAll("h2")).toHaveLength(5);
 	});
 
 	it("scrolls the section in the hash into view once the cards render", async () => {
@@ -267,6 +278,14 @@ describe("SettingsView", () => {
 		expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
 		expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(
 			card(wrapper, "support").element,
+		);
+	});
+
+	it("scrolls to Your data from /settings#data", async () => {
+		wrapper = await mountSettings("/settings#data");
+
+		expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(
+			card(wrapper, "data").element,
 		);
 	});
 
@@ -519,5 +538,166 @@ describe("SettingsView", () => {
 		expect(db.upload).toHaveBeenCalledTimes(1);
 		expect(db.upsert).toHaveBeenCalledTimes(2);
 		expect(wrapper.find(".settings-avatar img").exists()).toBe(true);
+	});
+
+	describe("Your data", () => {
+		let downloads: string[];
+
+		function button(wrapper: Wrapper, text: string) {
+			const found = wrapper.findAll("button").find((b) => b.text() === text);
+			if (!found) throw new Error(`No button "${text}"`);
+			return found;
+		}
+
+		async function click(wrapper: Wrapper, text: string) {
+			await button(wrapper, text).trigger("click");
+			await flushPromises();
+		}
+
+		beforeEach(() => {
+			downloads = [];
+			URL.createObjectURL = vi.fn(() => "blob:export");
+			URL.revokeObjectURL = vi.fn();
+			vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+				function (this: HTMLAnchorElement) {
+					downloads.push(this.download);
+				},
+			);
+		});
+
+		afterEach(() => {
+			vi.mocked(HTMLAnchorElement.prototype.click).mockRestore();
+		});
+
+		it("shows the wireframe heading, line and buttons", async () => {
+			wrapper = await mountSettings();
+
+			const data = card(wrapper, "data");
+			expect(data.attributes("aria-labelledby")).toBe("data-h");
+			expect(data.classes()).toEqual([
+				"card",
+				"settings-card",
+				"settings-data",
+			]);
+			expect(data.find("h2#data-h").classes()).toEqual(["h2"]);
+			expect(data.find("h2").text()).toBe("Your data");
+			expect(data.find("p.settings-note").text()).toBe(
+				"Export everything: clients, projects, translators and the feedback log. One sheet per area.",
+			);
+			const buttons = data.findAll(".settings-links button");
+			expect(buttons.map((b) => b.text())).toEqual([
+				"Export to Excel (.xlsx)",
+				"Export to CSV (.zip)",
+			]);
+			expect(buttons.map((b) => b.classes())).toEqual([
+				["btn", "btn-primary"],
+				["btn"],
+			]);
+			expect(buttons.map((b) => b.attributes("type"))).toEqual([
+				"button",
+				"button",
+			]);
+		});
+
+		it("disables both buttons while an export runs and starts no second one", async () => {
+			db.range.mockReturnValue(new Promise(() => {}));
+			wrapper = await mountSettings();
+
+			await click(wrapper, "Export to Excel (.xlsx)");
+
+			expect(
+				button(wrapper, "Export to Excel (.xlsx)").attributes("disabled"),
+			).toBeDefined();
+			expect(
+				button(wrapper, "Export to CSV (.zip)").attributes("disabled"),
+			).toBeDefined();
+			const reads = db.range.mock.calls.length;
+			expect(reads).toBe(7);
+			await click(wrapper, "Export to CSV (.zip)");
+			expect(db.range).toHaveBeenCalledTimes(reads);
+			expect(card(wrapper, "data").find('[role="status"]').text()).toBe("");
+		});
+
+		it.each([
+			["Export to Excel (.xlsx)", "xlsx"],
+			["Export to CSV (.zip)", "zip"],
+		])("%s downloads the file and shows Exported.", async (text, format) => {
+			wrapper = await mountSettings();
+
+			await click(wrapper, text);
+
+			expect(downloads).toEqual([
+				`guru-panini-export-${localDate(new Date())}.${format}`,
+			]);
+			expect(db.range).toHaveBeenCalledWith("clients", 0, 999);
+			const data = card(wrapper, "data");
+			expect(data.find('[role="status"]').text()).toBe("Exported.");
+			expect(data.find('[role="alert"]').exists()).toBe(false);
+			expect(
+				button(wrapper, "Export to Excel (.xlsx)").attributes("disabled"),
+			).toBeUndefined();
+		});
+
+		it("shows the export alert on a failed query and Try again runs the same export", async () => {
+			db.range.mockImplementation(async (table: string) =>
+				table === "translators"
+					? { data: null, error: { message: "boom" } }
+					: { data: [], error: null },
+			);
+			wrapper = await mountSettings();
+
+			await click(wrapper, "Export to CSV (.zip)");
+
+			const data = card(wrapper, "data");
+			const alert = data.find('[role="alert"]');
+			expect(alert.classes()).toContain("settings-save-error");
+			expect(alert.find("strong").text()).toBe("The export did not finish");
+			expect(alert.find("span").text()).toBe(
+				"Nothing was lost. Try again, or write to support if it keeps happening.",
+			);
+			expect(downloads).toEqual([]);
+			expect(URL.createObjectURL).not.toHaveBeenCalled();
+			expect(data.find('[role="status"]').text()).toBe("");
+			const support = alert.find("a");
+			expect(support.text()).toBe("Email support");
+			expect(support.classes()).toEqual(["btn"]);
+			expect(support.attributes("href")).toBe(
+				link(wrapper, "Email support").attributes("href"),
+			);
+			expect(support.attributes("href")).toBe(
+				`mailto:?subject=Support%20request&body=${encodeURIComponent("Kind regards,\nDemo Owner")}`,
+			);
+			const retry = alert.find("button");
+			expect(retry.text()).toBe("Try again");
+			expect(retry.classes()).toEqual(["btn", "btn-primary"]);
+
+			db.range.mockResolvedValue({ data: [], error: null });
+			await retry.trigger("click");
+			await flushPromises();
+
+			expect(downloads).toEqual([
+				`guru-panini-export-${localDate(new Date())}.zip`,
+			]);
+			expect(data.find('[role="alert"]').exists()).toBe(false);
+			expect(data.find('[role="status"]').text()).toBe("Exported.");
+		});
+
+		it("opens Email support in the alert in a new tab for Gmail", async () => {
+			db.maybeSingle.mockResolvedValue({
+				data: { ...row, email_provider: "gmail" },
+				error: null,
+			});
+			db.range.mockResolvedValue({ data: null, error: { message: "boom" } });
+			wrapper = await mountSettings();
+
+			await click(wrapper, "Export to Excel (.xlsx)");
+
+			const support = card(wrapper, "data").find('[role="alert"] a');
+			expect(support.attributes("href")).toMatch(
+				/^https:\/\/mail\.google\.com\/mail\/\?view=cm/,
+			);
+			expect(support.attributes("target")).toBe("_blank");
+			expect(support.attributes("rel")).toBe("noopener noreferrer");
+		});
 	});
 });

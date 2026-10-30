@@ -9,6 +9,7 @@ import {
 	supportSubject,
 	withSignOff,
 } from "../lib/email";
+import { type ExportFormat, exportAll } from "../lib/export";
 import {
 	type EmailProvider,
 	resolveSettings,
@@ -81,6 +82,8 @@ const errors = ref<Partial<Record<ErrorField, string>>>({});
 const status = ref<Partial<Record<Card, "saved" | "failed">>>({});
 const retries: Partial<Record<Card, () => Promise<void>>> = {};
 const photoUrl = ref<string>();
+const exportStatus = ref<"running" | "exported" | "failed">();
+let exportFormat: ExportFormat = "xlsx";
 
 async function load() {
 	loading.value = true;
@@ -208,6 +211,19 @@ async function uploadPhoto(
 
 function retry(card: Card) {
 	retries[card]?.();
+}
+
+// One export at a time; Try again repeats the last format.
+async function runExport(format: ExportFormat) {
+	if (exportStatus.value === "running") return;
+	exportFormat = format;
+	exportStatus.value = "running";
+	try {
+		await exportAll(format);
+		exportStatus.value = "exported";
+	} catch {
+		exportStatus.value = "failed";
+	}
 }
 
 function invalidAttrs(field: ErrorField) {
@@ -434,6 +450,37 @@ const supportLinks = computed(() =>
 			<p role="status" class="settings-status">{{ status.followups === "saved" ? "Saved." : "" }}</p>
 		</section>
 
+		<section id="data" aria-labelledby="data-h" class="card settings-card settings-data">
+			<div>
+				<h2 id="data-h" class="h2">Your data</h2>
+				<p class="settings-note">
+					Export everything: clients, projects, translators and the feedback log. One sheet per area.
+				</p>
+			</div>
+			<div class="settings-links">
+				<button
+					type="button"
+					class="btn btn-primary"
+					:disabled="exportStatus === 'running'"
+					@click="runExport('xlsx')"
+				>
+					Export to Excel (.xlsx)
+				</button>
+				<button type="button" class="btn" :disabled="exportStatus === 'running'" @click="runExport('zip')">
+					Export to CSV (.zip)
+				</button>
+			</div>
+			<div v-if="exportStatus === 'failed'" role="alert" class="settings-save-error">
+				<strong>The export did not finish</strong>
+				<span>Nothing was lost. Try again, or write to support if it keeps happening.</span>
+				<div class="settings-links">
+					<button type="button" class="btn btn-primary" @click="runExport(exportFormat)">Try again</button>
+					<a class="btn" :href="supportLinks[0].href" v-bind="newTabAttrs(saved.email_provider)">Email support</a>
+				</div>
+			</div>
+			<p role="status" class="settings-status">{{ exportStatus === "exported" ? "Exported." : "" }}</p>
+		</section>
+
 		<section id="support" aria-labelledby="support-h" class="card settings-card settings-support">
 			<div>
 				<h2 id="support-h" class="h2">Support</h2>
@@ -488,6 +535,7 @@ const supportLinks = computed(() =>
 	gap: 18px;
 }
 
+.settings-data,
 .settings-support {
 	gap: 14px;
 }
