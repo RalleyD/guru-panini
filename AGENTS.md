@@ -67,13 +67,14 @@ the router from `src/router/index.ts` once the first route guard has run. `src/A
 desktop, top bar and bottom tab bar below 900 px, the `needsYouCount` prop for the Overview badge,
 the `agencyName` prop for the brand text, a `sign-out` event that `App.vue` handles, and
 `src/components/OfflineNotice.vue` as the first child of `<main class="shell-main">`, which shows
-"You seem to be offline" while `navigator.onLine` is false). The shell does not talk to Supabase: `App.vue` loads `agency_name` from the owner's settings row each time a
-signed-in route shows and passes it through the shared `agencyName` ref in `src/lib/settings.ts`
-(empty until the load ends, "guru-panini" when the name is empty or the load fails); the Settings
-page updates that ref after a save. `App.vue` also passes the shared `needsYouCount` from
-`src/lib/followUps.ts` to the shell and calls `refreshFollowUps()` each time a signed-in route path
-shows (a failed run keeps the last count), so the badge follows changes made on other pages. Pages
-are in `src/views/`; Project detail is `/projects/:id` (`src/views/ProjectDetailView.vue`).
+"You seem to be offline" while `navigator.onLine` is false). The shell does not talk to Supabase:
+`App.vue` loads `agency_name` from the owner's settings row each time a signed-in route shows and
+passes it through the shared `agencyName` ref in `src/lib/settings.ts` (empty until the load ends,
+"guru-panini" when the name is empty or the load fails); the Settings page updates that ref after a
+save. `App.vue` also passes the shared `needsYouCount` from `src/lib/followUps.ts` to the shell and
+calls `refreshFollowUps()` each time a signed-in route path shows (a failed run keeps the last
+count), so the badge follows changes made on other pages. Pages are in `src/views/`; Project detail
+is `/projects/:id` (`src/views/ProjectDetailView.vue`).
 
 - The Supabase client is in `src/lib/supabase.ts`; import it from there rather than creating
   another.

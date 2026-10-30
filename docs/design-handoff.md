@@ -376,10 +376,9 @@ added later").
   Only `.docx` and `.pdf` are accepted (PDFs get no word count yet); any other file, or a `.docx`
   that cannot be read, shows "That file could not be read" / "Word and PDF files work best. You can
   create the project now and add the file later." with **Choose another file**, and the file is
-  cleared. With no active clients,
-  "No clients yet." and an Add client link sit under the Client select. The translator is saved as
-  a confirmed allocation from today (or the due date if earlier) to the due date. After creating,
-  the owner lands on the new project's Project detail.
+  cleared. With no active clients, "No clients yet." and an Add client link sit under the Client
+  select. The translator is saved as a confirmed allocation from today (or the due date if earlier)
+  to the due date. After creating, the owner lands on the new project's Project detail.
 - Add client: client name, contact name, contact email. Optional: usual language pair, usual type of
   work, notes. Cover mode is not set here; it defaults to Off.
 - Add translator: name, email. Optional: language pairs, specialisms, availability.
