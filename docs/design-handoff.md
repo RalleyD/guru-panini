@@ -326,9 +326,9 @@ sign-off is added at the end. Phase 3: **Cover mode** (master switch, the
 document types that may be assisted, the approval line, a link to choose clients). Your data: Export
 to Excel (.xlsx) or CSV (.zip), one sheet per area. Support: Email support, Report a problem.
 
-Phase 1 as built (`/settings`): the header "Settings" / "Just the essentials." sits above four cards
-in a column at most 760 px wide: Profile, Email, Follow-ups and Support. There is no Your data card
-yet (Export is a later item) and no Cover mode card. Nothing below the header shows until the
+Phase 1 as built (`/settings`): the header "Settings" / "Just the essentials." sits above five cards
+in a column at most 760 px wide: Profile, Email, Follow-ups, Your data and Support. There is no Cover
+mode card. Nothing below the header shows until the
 settings load ends; a failed load shows "Settings could not be loaded. Nothing was lost." with Try
 again, and a page opened with a hash (the sidebar's Support link opens `/settings#support`) scrolls
 to that card. With no saved settings the fields show the defaults: 5 days, My default email app,
@@ -347,6 +347,14 @@ texts (Draft waiting for feedback, Quote not accepted, Question waiting for the 
 cannot be empty ("Enter the reminder text") and days outside 1 to 30 or not whole show "Enter a whole
 number from 1 to 30". **Support**: Email support (primary) and Report a problem, with the subjects
 "Support request" and "Something looks wrong" and no recipient address yet (the owner supplies it).
+**Your data**: the wireframe line "Export everything: clients, projects, translators and the feedback
+log. One sheet per area." and **Export to Excel (.xlsx)** (primary) and **Export to CSV (.zip)**. Both
+download every row the owner has, archived ones included, as eight sheets: Clients, Projects,
+Translators, Allocations, Feedback, Follow-ups, Project steps and Settings (one CSV file per sheet in
+the zip), named `guru-panini-export-<date>`. While an export runs both buttons are disabled; when it
+ends the card shows "Exported.". A failed export downloads nothing and shows "The export did not
+finish" / "Nothing was lost. Try again, or write to support if it keeps happening." with Try again
+(the same format again) and Email support (the Support card's link).
 There is no Save button: each text field saves when it loses focus after an edit, and a radio or a
 photo when it is chosen. An invalid value is not saved and its message shows under the field. A
 successful save shows "Saved." in that card, and a saved agency name changes the brand at once; a

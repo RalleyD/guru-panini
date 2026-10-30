@@ -128,6 +128,12 @@ are in `src/views/`; Project detail is `/projects/:id` (`src/views/ProjectDetail
   Overview runs `refreshFollowUps()` before its own loads and shows the items in
   `src/components/NeedsYou.vue`, which saves Open (opened) and Mark as sent (done) itself and hands
   the items back as `v-model:items`.
+- The export rules are in `src/lib/export.ts`, built in the browser with `fflate`: the eight sheets
+  and their columns (stored values, with `client_name`, `project_title` and `translator_name` looked
+  up by id, and the Settings row from `resolveSettings`), the paged reads (`range` in pages of 1000),
+  the CSV writer (BOM, quoting, `'` formula guard) and its zip, the hand-written minimal `.xlsx`, the
+  file names `guru-panini-export-<YYYY-MM-DD>` and the download. The Settings page's Your data card
+  calls `exportAll(format)`.
 
 Design tokens (CSS custom properties) are in `src/styles/tokens.css` and base classes (`.card`,
 `.btn`, `.btn-primary`, `.chip` and its variants, `.field`, `.field-label`, `.h1`–`.h3`, `.sr-only`)
