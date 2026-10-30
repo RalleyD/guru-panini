@@ -58,17 +58,18 @@ begin
     ('de000000-0000-4000-8000-000000000205', 'de000000-0000-4000-8000-000000000001', now() - interval '30 days', 'Demo Translator Five', 'translator-five@example.com', '{en-nl}', '{marketing}', 'Placeholder availability: weekends.', null);
 
   -- Projects: six active and one delivered over four of the active clients, one
-  -- archived for the archived client.
+  -- archived for the archived client. Demo lease agreement and Demo pump manual
+  -- wait on a question to the client, Demo property listing on a quote.
 
-  insert into public.projects (id, owner_id, created_at, client_id, title, source_language, target_language, document_type, word_count, due_date, notes, archived_at) values
-    ('de000000-0000-4000-8000-000000000301', 'de000000-0000-4000-8000-000000000001', now() - interval '12 days', 'de000000-0000-4000-8000-000000000101', 'Demo lease agreement', 'nl', 'en', 'legal', 4200, current_date + 3, 'Placeholder note for a demo project.', null),
-    ('de000000-0000-4000-8000-000000000302', 'de000000-0000-4000-8000-000000000001', now() - interval '10 days', 'de000000-0000-4000-8000-000000000102', 'Demo property listing', 'en', 'nl', 'real_estate', 1800, current_date + 6, null, null),
-    ('de000000-0000-4000-8000-000000000303', 'de000000-0000-4000-8000-000000000001', now() - interval '14 days', 'de000000-0000-4000-8000-000000000103', 'Demo pump manual', 'es', 'en', 'technical', null, current_date + 10, 'Placeholder note for a demo project.', null),
-    ('de000000-0000-4000-8000-000000000304', 'de000000-0000-4000-8000-000000000001', now() - interval '9 days', 'de000000-0000-4000-8000-000000000104', 'Demo quarterly report', 'nl', 'en', 'business', 3100, current_date + 14, null, null),
-    ('de000000-0000-4000-8000-000000000305', 'de000000-0000-4000-8000-000000000001', now() - interval '1 day', 'de000000-0000-4000-8000-000000000104', 'Demo website FAQ', 'en', 'nl', 'other', null, current_date + 21, 'Placeholder note: not allocated yet.', null),
-    ('de000000-0000-4000-8000-000000000306', 'de000000-0000-4000-8000-000000000001', now() - interval '3 days', 'de000000-0000-4000-8000-000000000101', 'Demo supplier contract', 'nl', 'en', 'legal', 6500, current_date + 35, null, null),
-    ('de000000-0000-4000-8000-000000000307', 'de000000-0000-4000-8000-000000000001', now() - interval '60 days', 'de000000-0000-4000-8000-000000000105', 'Demo price list', 'fr', 'en', 'business', 900, current_date - 30, null, now() - interval '20 days'),
-    ('de000000-0000-4000-8000-000000000308', 'de000000-0000-4000-8000-000000000001', now() - interval '25 days', 'de000000-0000-4000-8000-000000000102', 'Demo delivered brochure', 'en', 'nl', 'real_estate', 1200, current_date - 5, null, null);
+  insert into public.projects (id, owner_id, created_at, client_id, title, source_language, target_language, document_type, word_count, due_date, notes, quote_sent_at, question_sent_at, archived_at) values
+    ('de000000-0000-4000-8000-000000000301', 'de000000-0000-4000-8000-000000000001', now() - interval '12 days', 'de000000-0000-4000-8000-000000000101', 'Demo lease agreement', 'nl', 'en', 'legal', 4200, current_date + 3, 'Placeholder note for a demo project.', null, now() - interval '7 days', null),
+    ('de000000-0000-4000-8000-000000000302', 'de000000-0000-4000-8000-000000000001', now() - interval '10 days', 'de000000-0000-4000-8000-000000000102', 'Demo property listing', 'en', 'nl', 'real_estate', 1800, current_date + 6, null, now() - interval '8 days', null, null),
+    ('de000000-0000-4000-8000-000000000303', 'de000000-0000-4000-8000-000000000001', now() - interval '14 days', 'de000000-0000-4000-8000-000000000103', 'Demo pump manual', 'es', 'en', 'technical', null, current_date + 10, 'Placeholder note for a demo project.', null, now() - interval '10 days', null),
+    ('de000000-0000-4000-8000-000000000304', 'de000000-0000-4000-8000-000000000001', now() - interval '9 days', 'de000000-0000-4000-8000-000000000104', 'Demo quarterly report', 'nl', 'en', 'business', 3100, current_date + 14, null, null, null, null),
+    ('de000000-0000-4000-8000-000000000305', 'de000000-0000-4000-8000-000000000001', now() - interval '1 day', 'de000000-0000-4000-8000-000000000104', 'Demo website FAQ', 'en', 'nl', 'other', null, current_date + 21, 'Placeholder note: not allocated yet.', null, null, null),
+    ('de000000-0000-4000-8000-000000000306', 'de000000-0000-4000-8000-000000000001', now() - interval '3 days', 'de000000-0000-4000-8000-000000000101', 'Demo supplier contract', 'nl', 'en', 'legal', 6500, current_date + 35, null, null, null, null),
+    ('de000000-0000-4000-8000-000000000307', 'de000000-0000-4000-8000-000000000001', now() - interval '60 days', 'de000000-0000-4000-8000-000000000105', 'Demo price list', 'fr', 'en', 'business', 900, current_date - 30, null, null, null, now() - interval '20 days'),
+    ('de000000-0000-4000-8000-000000000308', 'de000000-0000-4000-8000-000000000001', now() - interval '25 days', 'de000000-0000-4000-8000-000000000102', 'Demo delivered brochure', 'en', 'nl', 'real_estate', 1200, current_date - 5, null, null, null, null);
 
   -- Twenty more archived projects for the archived client, so the Projects
   -- list has more than 25 rows under All. No allocations or steps.
@@ -91,19 +92,20 @@ begin
     ('de000000-0000-4000-8000-000000000001', 'de000000-0000-4000-8000-000000000307', 'de000000-0000-4000-8000-000000000204', 'translator', current_date - 45, current_date - 32, false),
     ('de000000-0000-4000-8000-000000000001', 'de000000-0000-4000-8000-000000000308', 'de000000-0000-4000-8000-000000000202', 'translator', current_date - 20, current_date - 6, false);
 
-  -- Feedback entries: every source and status.
+  -- Feedback entries: every source and status. Demo quarterly report's client
+  -- feedback came before its review finished, so its draft still waits.
 
   insert into public.feedback_entries (owner_id, created_at, project_id, version, source, person, tag, body, status) values
     ('de000000-0000-4000-8000-000000000001', now() - interval '1 day', 'de000000-0000-4000-8000-000000000301', 'Draft 1', 'reviewer', 'Demo Translator Two', 'Terminology', 'Placeholder reviewer feedback: check a demo term.', 'open'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '2 days', 'de000000-0000-4000-8000-000000000301', 'Draft 1', 'reviewer', 'Demo Translator Two', 'Style', 'Placeholder reviewer feedback: shorten a demo heading.', 'applied'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '3 days', 'de000000-0000-4000-8000-000000000302', 'Draft 1', 'client', 'Demo Contact Two', 'Formatting', 'Placeholder client feedback: keep the demo table layout.', 'open'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '5 days', 'de000000-0000-4000-8000-000000000302', 'Draft 1', 'client', 'Demo Contact Two', 'Terminology', 'Placeholder client feedback: use the demo glossary term.', 'applied'),
-    ('de000000-0000-4000-8000-000000000001', now() - interval '4 days', 'de000000-0000-4000-8000-000000000304', null, 'client', null, null, 'Placeholder client feedback without a version, person or tag.', 'open');
+    ('de000000-0000-4000-8000-000000000001', now() - interval '7 days', 'de000000-0000-4000-8000-000000000304', null, 'client', null, null, 'Placeholder client feedback without a version, person or tag.', 'open');
 
   -- Project steps. Demo lease agreement: draft done and two free-form steps.
-  -- Demo property listing: draft and review done. Demo price list (archived) and
-  -- Demo delivered brochure: every milestone done. The other projects have no
-  -- steps yet.
+  -- Demo property listing and Demo quarterly report: draft and review done. Demo
+  -- price list (archived) and Demo delivered brochure: every milestone done. The
+  -- other projects have no steps yet.
 
   insert into public.project_steps (owner_id, created_at, project_id, milestone, title, due_date, completed_at) values
     ('de000000-0000-4000-8000-000000000001', now() - interval '6 days', 'de000000-0000-4000-8000-000000000301', 'draft', null, null, now() - interval '1 day'),
@@ -111,6 +113,8 @@ begin
     ('de000000-0000-4000-8000-000000000001', now() - interval '4 days', 'de000000-0000-4000-8000-000000000301', null, 'Demo step: send the glossary query', null, now() - interval '3 days'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '5 days', 'de000000-0000-4000-8000-000000000302', 'draft', null, null, now() - interval '4 days'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '2 days', 'de000000-0000-4000-8000-000000000302', 'review', null, null, now() - interval '1 day'),
+    ('de000000-0000-4000-8000-000000000001', now() - interval '9 days', 'de000000-0000-4000-8000-000000000304', 'draft', null, null, now() - interval '8 days'),
+    ('de000000-0000-4000-8000-000000000001', now() - interval '8 days', 'de000000-0000-4000-8000-000000000304', 'review', null, null, now() - interval '6 days'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '45 days', 'de000000-0000-4000-8000-000000000307', 'draft', null, null, now() - interval '40 days'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '40 days', 'de000000-0000-4000-8000-000000000307', 'review', null, null, now() - interval '35 days'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '35 days', 'de000000-0000-4000-8000-000000000307', 'client_feedback', null, null, now() - interval '32 days'),
@@ -120,13 +124,23 @@ begin
     ('de000000-0000-4000-8000-000000000001', now() - interval '9 days', 'de000000-0000-4000-8000-000000000308', 'client_feedback', null, null, now() - interval '7 days'),
     ('de000000-0000-4000-8000-000000000001', now() - interval '7 days', 'de000000-0000-4000-8000-000000000308', 'delivery', null, null, now() - interval '5 days');
 
-  -- Follow-ups on active projects: every reason and state.
+  -- Follow-ups, in the follow-up rule's format: one ready, one opened and one
+  -- done (Mark as sent restarted its clock, so nothing is due). Demo quarterly
+  -- report has none: the rule creates its draft item on the first load.
 
-  insert into public.follow_ups (owner_id, created_at, project_id, reason, subject, body, state, opened_at, done_at) values
-    ('de000000-0000-4000-8000-000000000001', now() - interval '7 days', 'de000000-0000-4000-8000-000000000301', 'draft_waiting', 'Demo follow-up: draft waiting', 'Placeholder follow-up text for a demo draft.', 'ready', null, null),
-    ('de000000-0000-4000-8000-000000000001', now() - interval '8 days', 'de000000-0000-4000-8000-000000000302', 'quote_not_accepted', 'Demo follow-up: quote not accepted', 'Placeholder follow-up text for a demo quote.', 'opened', now() - interval '1 day', null),
-    ('de000000-0000-4000-8000-000000000001', now() - interval '10 days', 'de000000-0000-4000-8000-000000000303', 'question_waiting', 'Demo follow-up: question waiting', 'Placeholder follow-up text for a demo question.', 'done', null, now() - interval '2 days'),
-    ('de000000-0000-4000-8000-000000000001', now() - interval '6 days', 'de000000-0000-4000-8000-000000000304', 'question_waiting', 'Demo follow-up: question waiting', 'Placeholder follow-up text for a demo question.', 'ready', null, null);
+  insert into public.follow_ups (owner_id, created_at, project_id, reason, waiting_since, subject, body, state, opened_at, done_at) values
+    ('de000000-0000-4000-8000-000000000001', now() - interval '2 days', 'de000000-0000-4000-8000-000000000301', 'question_waiting', now() - interval '7 days',
+      'Demo lease agreement: a question for you',
+      E'Dear Demo Contact One,\n\nA question came up in Demo lease agreement on ' || to_char(now() - interval '7 days', 'FMDD Mon YYYY') || '. Could you let us know your preference when you have a moment?',
+      'ready', null, null),
+    ('de000000-0000-4000-8000-000000000001', now() - interval '3 days', 'de000000-0000-4000-8000-000000000302', 'quote_not_accepted', now() - interval '8 days',
+      'Demo property listing: your quote',
+      E'Dear Demo Contact Two,\n\nThank you for your interest in a translation of Demo property listing. I wanted to check whether the quote we sent on ' || to_char(now() - interval '8 days', 'FMDD Mon YYYY') || ' suits you.',
+      'opened', now() - interval '1 day', null),
+    ('de000000-0000-4000-8000-000000000001', now() - interval '5 days', 'de000000-0000-4000-8000-000000000303', 'question_waiting', now() - interval '10 days',
+      'Demo pump manual: a question for you',
+      E'Dear Demo Contact Three,\n\nA question came up in Demo pump manual on ' || to_char(now() - interval '10 days', 'FMDD Mon YYYY') || '. Could you let us know your preference when you have a moment?',
+      'done', null, now() - interval '2 days');
 
   -- Settings. The reminder texts stay null; the other columns keep their defaults.
 
