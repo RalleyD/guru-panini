@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { nextTick, ref } from "vue";
-import { composeUrl, newTabAttrs, withSignOff } from "../lib/email";
+import {
+	composeUrl,
+	newTabAttrs,
+	opensInNewTab,
+	watchEmailApp,
+	withSignOff,
+} from "../lib/email";
 import {
 	type FollowUpItem,
 	followUpColumns,
@@ -18,6 +24,8 @@ const items = defineModel<FollowUpItem[]>("items", { required: true });
 
 const saveAlert = "Your changes were not saved. Nothing was lost. Try again.";
 const copyAlert = "The text could not be copied. Nothing was lost. Try again.";
+const emailAppAlert =
+	"Your email app did not open. Some devices block email links. Use Copy text, then paste it into your email.";
 
 const now = new Date();
 // Ids of the items being saved, and each item's alert after a failed save or copy.
@@ -46,8 +54,17 @@ function setAlert(item: FollowUpItem, alert = "") {
 	alerts.value = { ...alerts.value, [item.id]: alert };
 }
 
+// A default-app link that opens nothing points to Copy text, unless the item already has an alert.
+async function watchLink(item: FollowUpItem) {
+	if (opensInNewTab(props.settings.email_provider)) return;
+	if (!(await watchEmailApp()) && !alerts.value[item.id]) {
+		setAlert(item, emailAppAlert);
+	}
+}
+
 // The link still opens; a ready item is saved as opened, and Open again saves nothing.
 async function open(item: FollowUpItem) {
+	watchLink(item);
 	if (item.state !== "ready" || saving.value.has(item.id)) return;
 	saving.value.add(item.id);
 	const { data, error } = await supabase

@@ -423,6 +423,131 @@ describe("NeedsYou", () => {
 		expect(wrapper.find('[role="status"]').text()).toBe("");
 	});
 
+	describe("when the email app does not open", () => {
+		const emailAppText =
+			"Your email app did not open. Some devices block email links. Use Copy text, then paste it into your email.";
+
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+			vi.setSystemTime(new Date("2026-10-30T10:00:00Z"));
+			db.single.mockResolvedValue({
+				data: { state: "opened", opened_at: "2026-10-30T10:00:00Z" },
+				error: null,
+			});
+		});
+
+		function alertsShown(wrapper: Wrapper) {
+			return wrapper.findAll('[role="alert"]').map((alert) => alert.text());
+		}
+
+		it("shows the email app alert on that item only after the wait with no blur", async () => {
+			const wrapper = mountNeedsYou();
+
+			await action(
+				wrapper,
+				"Demo lease agreement",
+				"Open in email app",
+			).trigger("click");
+			await vi.advanceTimersByTimeAsync(1999);
+			expect(alertsShown(wrapper)).toEqual([]);
+			await vi.advanceTimersByTimeAsync(1);
+
+			expect(
+				article(wrapper, "Demo lease agreement").find('[role="alert"]').text(),
+			).toBe(emailAppText);
+			expect(alertsShown(wrapper)).toEqual([emailAppText]);
+			expect(labels(wrapper, "Demo lease agreement")).toEqual([
+				"Mark as sent Demo lease agreement",
+				"Open again Demo lease agreement",
+				"Copy text Demo lease agreement",
+			]);
+		});
+
+		it("watches Open again too", async () => {
+			const wrapper = mountNeedsYou();
+
+			await action(wrapper, "Demo property listing", "Open again").trigger(
+				"click",
+			);
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(
+				article(wrapper, "Demo property listing").find('[role="alert"]').text(),
+			).toBe(emailAppText);
+			expect(db.from).not.toHaveBeenCalled();
+		});
+
+		it("shows nothing when the window loses focus within the wait", async () => {
+			const wrapper = mountNeedsYou();
+
+			await action(
+				wrapper,
+				"Demo lease agreement",
+				"Open in email app",
+			).trigger("click");
+			await vi.advanceTimersByTimeAsync(300);
+			window.dispatchEvent(new Event("blur"));
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(alertsShown(wrapper)).toEqual([]);
+		});
+
+		it("shows nothing for Gmail after the wait", async () => {
+			const wrapper = mountNeedsYou(demoItems(), {
+				...settings,
+				email_provider: "gmail",
+			});
+
+			await action(
+				wrapper,
+				"Demo lease agreement",
+				"Open in email app",
+			).trigger("click");
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(alertsShown(wrapper)).toEqual([]);
+			expect(vi.getTimerCount()).toBe(0);
+		});
+
+		it("keeps a failed save's alert", async () => {
+			db.single.mockResolvedValueOnce(failed);
+			const wrapper = mountNeedsYou();
+
+			await action(
+				wrapper,
+				"Demo lease agreement",
+				"Open in email app",
+			).trigger("click");
+			await flushPromises();
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(alertsShown(wrapper)).toEqual([failedText]);
+		});
+
+		it("clears the email app alert after a successful copy", async () => {
+			vi.stubGlobal("navigator", {
+				clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+			});
+			const wrapper = mountNeedsYou();
+
+			await action(
+				wrapper,
+				"Demo lease agreement",
+				"Open in email app",
+			).trigger("click");
+			await vi.advanceTimersByTimeAsync(2000);
+			await action(wrapper, "Demo lease agreement", "Copy text").trigger(
+				"click",
+			);
+			await flushPromises();
+
+			expect(alertsShown(wrapper)).toEqual([]);
+			expect(labels(wrapper, "Demo lease agreement")[2]).toBe(
+				"Copied Demo lease agreement",
+			);
+		});
+	});
+
 	it("shows the empty message with no items", () => {
 		const wrapper = mountNeedsYou([]);
 
