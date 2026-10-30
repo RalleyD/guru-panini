@@ -49,8 +49,8 @@ select lives_ok(
 
 select lives_ok(
   $$
-    insert into public.follow_ups (project_id, reason, subject, body)
-    values ('00000000-0000-0000-0000-0000000000b3', 'draft_waiting', 'Draft', 'Any news?')
+    insert into public.follow_ups (project_id, reason, waiting_since, subject, body)
+    values ('00000000-0000-0000-0000-0000000000b3', 'draft_waiting', now(), 'Draft', 'Any news?')
   $$,
   'B can add a follow-up for B''s own project.'
 );
@@ -97,8 +97,8 @@ select throws_ok(
 
 select throws_ok(
   $$
-    insert into public.follow_ups (project_id, reason, subject, body)
-    values ('00000000-0000-0000-0000-0000000000a3', 'draft_waiting', 'Draft', 'Any news?')
+    insert into public.follow_ups (project_id, reason, waiting_since, subject, body)
+    values ('00000000-0000-0000-0000-0000000000a3', 'draft_waiting', now(), 'Draft', 'Any news?')
   $$,
   '23503',
   null,

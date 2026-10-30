@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { QueryData } from "@supabase/supabase-js";
 import { computed, ref } from "vue";
+import NeedsYou from "../components/NeedsYou.vue";
 import { localDate } from "../lib/allocations";
 import { shortPairLabel } from "../lib/clients";
+import { type FollowUpItem, refreshFollowUps } from "../lib/followUps";
 import {
 	barWidth,
 	boardGroups,
@@ -10,6 +12,7 @@ import {
 	firstRunSteps,
 	greeting,
 	movingSentence,
+	needsSentence,
 	workloadRows,
 } from "../lib/overview";
 import {
@@ -18,6 +21,7 @@ import {
 	documentTypeLabels,
 	isProjectActive,
 } from "../lib/projects";
+import { resolveSettings } from "../lib/settings";
 import { supabase } from "../lib/supabase";
 import { avatarColours, initials, loadLabel } from "../lib/translators";
 
@@ -53,12 +57,21 @@ const today = localDate(now);
 const hasClient = ref(false);
 const translators = ref<Translator[]>([]);
 const projects = ref<Project[]>([]);
+const followUps = ref<FollowUpItem[]>([]);
+const settings = ref(resolveSettings(null));
 const loading = ref(true);
 const loadFailed = ref(false);
 
 async function load() {
 	loading.value = true;
 	loadFailed.value = false;
+	// The rule runs first, so the board's Follow up chips read the rows it wrote.
+	const refreshed = await refreshFollowUps().catch(() => undefined);
+	if (!refreshed) {
+		loading.value = false;
+		loadFailed.value = true;
+		return;
+	}
 	const [clientRows, translatorRows, projectRows] = await Promise.all([
 		clientsQuery(),
 		translatorsQuery(),
@@ -69,6 +82,8 @@ async function load() {
 		loadFailed.value = true;
 		return;
 	}
+	followUps.value = refreshed.items;
+	settings.value = refreshed.settings;
 	hasClient.value = clientRows.data.length > 0;
 	translators.value = translatorRows.data;
 	projects.value = projectRows.data;
@@ -90,6 +105,12 @@ const firstRun = computed(() => steps.value.some((step) => !step.done));
 
 const columns = computed(() => boardGroups(projects.value));
 
+const introSentence = computed(() =>
+	firstRun.value
+		? "Three small steps and you are ready to start."
+		: `${needsSentence(followUps.value.length)} ${movingSentence(projects.value.filter(isProjectActive).length)}`,
+);
+
 const workload = computed(() => workloadRows(translators.value, today));
 
 const dotClasses: Record<BoardColumn, string> = {
@@ -110,9 +131,7 @@ function avatarClass(index: number): string {
 		<div>
 			<p class="overview-date-line">{{ dateLine(now) }}</p>
 			<h1 class="h1">{{ greeting(now) }}</h1>
-			<p v-if="loaded" class="overview-intro">
-				{{ firstRun ? "Three small steps and you are ready to start." : movingSentence(projects.filter(isProjectActive).length) }}
-			</p>
+			<p v-if="loaded" class="overview-intro">{{ introSentence }}</p>
 		</div>
 		<div v-if="loaded && !firstRun" class="overview-actions">
 			<RouterLink to="/clients/new" class="btn">Add client</RouterLink>
@@ -163,6 +182,8 @@ function avatarClass(index: number): string {
 	</section>
 
 	<template v-else-if="loaded">
+		<NeedsYou v-model:items="followUps" :settings="settings" />
+
 		<section aria-labelledby="board-h" class="overview-board-section">
 			<div class="overview-section-head">
 				<h2 id="board-h" class="h2">Projects at a glance</h2>

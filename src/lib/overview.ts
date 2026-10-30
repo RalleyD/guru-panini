@@ -31,6 +31,11 @@ export function dateLine(date: Date): string {
 	return `${parts.weekday} ${parts.day} ${parts.month}`;
 }
 
+export function needsSentence(count: number): string {
+	if (count === 0) return "Nothing needs you right now.";
+	return count === 1 ? "1 thing needs you." : `${count} things need you.`;
+}
+
 export function movingSentence(count: number): string {
 	if (count === 0) return "No projects are moving.";
 	return count === 1 ? "1 project is moving." : `${count} projects are moving.`;

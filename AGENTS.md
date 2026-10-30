@@ -69,8 +69,10 @@ the `agencyName` prop for the brand text, and a `sign-out` event that `App.vue` 
 does not talk to Supabase: `App.vue` loads `agency_name` from the owner's settings row each time a
 signed-in route shows and passes it through the shared `agencyName` ref in `src/lib/settings.ts`
 (empty until the load ends, "guru-panini" when the name is empty or the load fails); the Settings
-page updates that ref after a save. Pages are in `src/views/`; Project detail is
-`/projects/:id` (`src/views/ProjectDetailView.vue`).
+page updates that ref after a save. `App.vue` also passes the shared `needsYouCount` from
+`src/lib/followUps.ts` to the shell and calls `refreshFollowUps()` each time a signed-in route path
+shows (a failed run keeps the last count), so the badge follows changes made on other pages. Pages
+are in `src/views/`; Project detail is `/projects/:id` (`src/views/ProjectDetailView.vue`).
 
 - The Supabase client is in `src/lib/supabase.ts`; import it from there rather than creating
   another.
@@ -117,7 +119,15 @@ page updates that ref after a save. Pages are in `src/views/`; Project detail is
   the first-run steps (`firstRunSteps`), the board (`boardColumns`, `boardGroups`, `cardDate`) and
   Who is on what (`workloadRows`, `translatorLine`, `barWidth`). The translator avatar colour cycle
   is `avatarColours` in `src/lib/translators.ts`, shared by the Translators page and the Overview
-  so a person has the same colour on both.
+  so a person has the same colour on both. The header's first sentence is `needsSentence`.
+- The follow-up due rule is in `src/lib/followUps.ts`: the pure helpers (`followUpSituations`,
+  `planFollowUps`, `fillReminder`, `followUpSubject`, `reasonLine`, `reminderPreview`,
+  `openedLabel`, `openFollowUps`), `refreshFollowUps()` (loads the settings and projects, creates
+  and closes follow-up rows by the rule, resolves to the open items and the resolved settings; calls
+  made while a run is in flight share it) and the shared `needsYouCount` ref for the badge. The
+  Overview runs `refreshFollowUps()` before its own loads and shows the items in
+  `src/components/NeedsYou.vue`, which saves Open (opened) and Mark as sent (done) itself and hands
+  the items back as `v-model:items`.
 
 Design tokens (CSS custom properties) are in `src/styles/tokens.css` and base classes (`.card`,
 `.btn`, `.btn-primary`, `.chip` and its variants, `.field`, `.field-label`, `.h1`–`.h3`, `.sr-only`)
@@ -162,6 +172,14 @@ in `src/styles/base.css`; pages should use them rather than raw colours.
   created the first time it is ticked (upsert on `project_id, milestone`), so a missing row means
   not done. Stage, board column and progress are derived from the steps and allocations, never
   stored.
+- `follow_ups` rows are created and closed (`state = 'done'`) by the rule in
+  `src/lib/followUps.ts`, which runs in the browser; they are never deleted. The partial unique
+  index on `(project_id, reason) where state in ('ready', 'opened')` allows at most one open item
+  per project and reason, so an insert that fails with `23505` means another run created it.
+  `waiting_since` is when the situation started. `projects.quote_sent_at` and
+  `projects.question_sent_at` are set when the owner ticks "Quote sent, not yet accepted" or
+  "Question sent, not yet answered" in Project detail's Waiting on the client group, and null
+  means the project is not waiting on the client for that reason.
 - Projects are created through `public.create_project`, so the project and its translator
   allocation are saved together in one transaction. The `.docx` word count is read in the browser
   by `src/lib/docx.ts`.

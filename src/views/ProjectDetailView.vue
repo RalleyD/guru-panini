@@ -38,7 +38,7 @@ function projectQuery(id: string) {
 	return supabase
 		.from("projects")
 		.select(
-			`id, title, archived_at, source_language, target_language, document_type, word_count, due_date, notes, client:clients (id, name, contact_name, contact_email, has_glossary, archived_at), allocations (${allocationColumns}), project_steps (${stepColumns}), feedback_entries (${feedbackColumns})`,
+			`id, title, archived_at, source_language, target_language, document_type, word_count, due_date, notes, quote_sent_at, question_sent_at, client:clients (id, name, contact_name, contact_email, has_glossary, archived_at), allocations (${allocationColumns}), project_steps (${stepColumns}), feedback_entries (${feedbackColumns})`,
 		)
 		.eq("id", id)
 		.maybeSingle();
@@ -57,6 +57,7 @@ type Project = NonNullable<QueryData<ReturnType<typeof projectQuery>>>;
 type Allocation = Project["allocations"][number];
 type Translator = QueryData<ReturnType<typeof translatorsQuery>>[number];
 type FormField = "translator_id" | "start_date" | "end_date";
+type WaitingColumn = "quote_sent_at" | "question_sent_at";
 type StepRow = {
 	key: string;
 	label: string;
@@ -323,7 +324,25 @@ async function removeAllocation(allocation: Allocation) {
 	teamHeading.value?.focus();
 }
 
-function saveStep(row: StepRow, completedAt: string | null) {
+// Saves a Next steps or Waiting on the client box at once; a failure puts it back.
+async function toggle(
+	key: string,
+	event: Event,
+	save: (at: string | null) => Promise<boolean>,
+) {
+	const input = event.target as HTMLInputElement;
+	const checked = input.checked;
+	saving.value.add(key);
+	const saved = await save(checked ? new Date().toISOString() : null);
+	saving.value.delete(key);
+	if (!saved) input.checked = !checked;
+	saveFailed.value = !saved;
+	// Disabling the box while it saved dropped its focus; give it back once it is enabled.
+	await nextTick();
+	input.focus();
+}
+
+function stepRequest(row: StepRow, completedAt: string | null) {
 	const steps = supabase.from("project_steps");
 	if (row.milestone) {
 		return steps
@@ -345,28 +364,46 @@ function saveStep(row: StepRow, completedAt: string | null) {
 		.single();
 }
 
-async function toggle(row: StepRow, event: Event) {
-	const input = event.target as HTMLInputElement;
-	const checked = input.checked;
-	saving.value.add(row.key);
-	const { data, error } = await saveStep(
-		row,
-		checked ? new Date().toISOString() : null,
-	);
-	saving.value.delete(row.key);
-	if (error || !project.value) {
-		input.checked = !checked;
-		saveFailed.value = true;
-	} else {
-		saveFailed.value = false;
-		project.value.project_steps = [
-			...project.value.project_steps.filter((step) => step.id !== data.id),
-			data,
-		];
-	}
-	// Disabling the box while it saved dropped its focus; give it back once it is enabled.
-	await nextTick();
-	input.focus();
+async function saveStep(row: StepRow, completedAt: string | null) {
+	const { data, error } = await stepRequest(row, completedAt);
+	if (error || !project.value) return false;
+	project.value.project_steps = [
+		...project.value.project_steps.filter((step) => step.id !== data.id),
+		data,
+	];
+	return true;
+}
+
+// Ticked means waiting on the client since now; unticked means no longer waiting.
+const waitingLabels: Record<WaitingColumn, string> = {
+	quote_sent_at: "Quote sent, not yet accepted",
+	question_sent_at: "Question sent, not yet answered",
+};
+
+const waitingRows = computed(() =>
+	(Object.keys(waitingLabels) as WaitingColumn[]).map((column) => {
+		const sentAt = project.value?.[column];
+		return {
+			column,
+			label: waitingLabels[column],
+			since: sentAt ? formatDate(localDate(new Date(sentAt))) : null,
+		};
+	}),
+);
+
+async function saveWaiting(column: WaitingColumn, sentAt: string | null) {
+	const values: Partial<Record<WaitingColumn, string | null>> = {
+		[column]: sentAt,
+	};
+	const { data, error } = await supabase
+		.from("projects")
+		.update(values)
+		.eq("id", id)
+		.select("quote_sent_at, question_sent_at")
+		.single();
+	if (error || !project.value) return false;
+	project.value[column] = data[column];
+	return true;
 }
 
 async function archiveProject(): Promise<boolean> {
@@ -467,13 +504,29 @@ async function archiveProject(): Promise<boolean> {
 							class="project-step-box"
 							:checked="row.done"
 							:disabled="saving.has(row.key)"
-							@change="toggle(row, $event)"
+							@change="toggle(row.key, $event, (at) => saveStep(row, at))"
 						/>
 						<span>
 							<span class="project-step-label">{{ row.label }}</span>
 							<span v-if="row.dueDate" class="project-step-date">By {{ formatDate(row.dueDate) }}</span>
 						</span>
 					</label>
+					<fieldset class="project-waiting">
+						<legend class="field-label project-waiting-legend">Waiting on the client</legend>
+						<label v-for="row in waitingRows" :key="row.column" class="project-step">
+							<input
+								type="checkbox"
+								class="project-step-box"
+								:checked="row.since !== null"
+								:disabled="saving.has(row.column)"
+								@change="toggle(row.column, $event, (at) => saveWaiting(row.column, at))"
+							/>
+							<span>
+								<span class="project-step-label">{{ row.label }}</span>
+								<span v-if="row.since" class="project-step-date">Since {{ row.since }}</span>
+							</span>
+						</label>
+					</fieldset>
 					<p v-if="saveFailed" role="alert" class="project-alert">
 						Your changes were not saved. Nothing was lost. Try again.
 					</p>
@@ -876,6 +929,20 @@ async function archiveProject(): Promise<boolean> {
 .project-step-date {
 	color: var(--color-muted);
 	font-size: 12px;
+}
+
+.project-waiting {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	margin: 8px 0 0;
+	padding: 0;
+	border: 0;
+}
+
+.project-waiting-legend {
+	padding: 0;
 }
 
 .project-attention {

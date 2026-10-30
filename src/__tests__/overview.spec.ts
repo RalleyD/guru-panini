@@ -8,6 +8,7 @@ import {
 	firstRunSteps,
 	greeting,
 	movingSentence,
+	needsSentence,
 	translatorLine,
 	workloadRows,
 } from "../lib/overview";
@@ -30,6 +31,16 @@ describe("dateLine", () => {
 	it("reads weekday, day and month without a year, in local time", () => {
 		expect(dateLine(new Date(2026, 9, 29))).toBe("Thursday 29 October");
 		expect(dateLine(new Date(2026, 8, 1, 23, 30))).toBe("Tuesday 1 September");
+	});
+});
+
+describe("needsSentence", () => {
+	it.each([
+		[0, "Nothing needs you right now."],
+		[1, "1 thing needs you."],
+		[3, "3 things need you."],
+	])("for %i reads %s", (count, expected) => {
+		expect(needsSentence(count)).toBe(expected);
 	});
 });
 

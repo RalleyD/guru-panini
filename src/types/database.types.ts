@@ -201,6 +201,7 @@ export type Database = {
 					reason: Database["public"]["Enums"]["follow_up_reason"];
 					state: Database["public"]["Enums"]["follow_up_state"];
 					subject: string;
+					waiting_since: string;
 				};
 				ComputedFields: never;
 				Insert: {
@@ -214,6 +215,7 @@ export type Database = {
 					reason: Database["public"]["Enums"]["follow_up_reason"];
 					state?: Database["public"]["Enums"]["follow_up_state"];
 					subject: string;
+					waiting_since: string;
 				};
 				Update: {
 					body?: string;
@@ -226,6 +228,7 @@ export type Database = {
 					reason?: Database["public"]["Enums"]["follow_up_reason"];
 					state?: Database["public"]["Enums"]["follow_up_state"];
 					subject?: string;
+					waiting_since?: string;
 				};
 				Relationships: [
 					{
@@ -289,6 +292,8 @@ export type Database = {
 					id: string;
 					notes: string | null;
 					owner_id: string;
+					question_sent_at: string | null;
+					quote_sent_at: string | null;
 					source_file_name: string | null;
 					source_file_path: string | null;
 					source_language: string;
@@ -306,6 +311,8 @@ export type Database = {
 					id?: string;
 					notes?: string | null;
 					owner_id?: string;
+					question_sent_at?: string | null;
+					quote_sent_at?: string | null;
 					source_file_name?: string | null;
 					source_file_path?: string | null;
 					source_language: string;
@@ -322,6 +329,8 @@ export type Database = {
 					id?: string;
 					notes?: string | null;
 					owner_id?: string;
+					question_sent_at?: string | null;
+					quote_sent_at?: string | null;
 					source_file_name?: string | null;
 					source_file_path?: string | null;
 					source_language?: string;

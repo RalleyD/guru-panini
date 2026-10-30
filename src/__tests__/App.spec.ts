@@ -2,6 +2,8 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App.vue";
 import AppShell from "../components/AppShell.vue";
+import { needsYouCount } from "../lib/followUps";
+import { resolveSettings } from "../lib/settings";
 import router from "../router";
 
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), signOut: vi.fn() }));
@@ -19,6 +21,14 @@ vi.mock("../lib/supabase", () => ({
 		from: (table: string) =>
 			table === "settings" ? settings.from(table) : overview.from(table),
 	},
+}));
+
+// App and the Overview run the follow-up rule; it has its own tests. Here a run sets the shared
+// count to `followUps.count` and finds no items.
+const followUps = vi.hoisted(() => ({ refresh: vi.fn(), count: 0 }));
+vi.mock("../lib/followUps", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../lib/followUps")>()),
+	refreshFollowUps: followUps.refresh,
 }));
 
 function noRows() {
@@ -39,6 +49,10 @@ enableAutoUnmount(afterEach);
 
 function loadsSettings(result: { data: unknown; error: unknown }) {
 	settings.maybeSingle.mockResolvedValue(result);
+}
+
+function badges(wrapper: ReturnType<typeof mountApp>) {
+	return wrapper.findAll(".shell-badge").map((badge) => badge.text());
 }
 
 function brands(wrapper: ReturnType<typeof mountApp>) {
@@ -66,6 +80,12 @@ describe("App", () => {
 		loadsSettings({
 			data: { agency_name: "  Demo Translation Agency " },
 			error: null,
+		});
+		needsYouCount.value = 0;
+		followUps.count = 0;
+		followUps.refresh.mockReset().mockImplementation(async () => {
+			needsYouCount.value = followUps.count;
+			return { items: [], settings: resolveSettings(null) };
 		});
 	});
 
@@ -197,5 +217,54 @@ describe("App", () => {
 			"Demo Agency Renamed",
 			"Demo Agency Renamed",
 		]);
+	});
+
+	it("shows the follow-up count as the Overview badge and runs the rule on each page shown", async () => {
+		auth.getSession.mockResolvedValue(signedIn);
+		followUps.count = 3;
+		await router.push("/");
+		const wrapper = mountApp();
+		await flushPromises();
+
+		expect(followUps.refresh).toHaveBeenCalled();
+		expect(badges(wrapper)).toEqual(["3 need you", "3 need you"]);
+
+		const runs = followUps.refresh.mock.calls.length;
+		followUps.count = 2;
+		await router.push("/clients");
+		await flushPromises();
+
+		expect(followUps.refresh).toHaveBeenCalledTimes(runs + 1);
+		expect(badges(wrapper)).toEqual(["2 need you", "2 need you"]);
+	});
+
+	it("keeps the last count when a run fails", async () => {
+		auth.getSession.mockResolvedValue(signedIn);
+		followUps.count = 3;
+		await router.push("/");
+		const wrapper = mountApp();
+		await flushPromises();
+		followUps.refresh.mockRejectedValue(new Error("down"));
+
+		await router.push("/clients");
+		await flushPromises();
+
+		expect(badges(wrapper)).toEqual(["3 need you", "3 need you"]);
+	});
+
+	it("shows no badge when nothing needs you, and runs no rule on the sign-in page", async () => {
+		auth.getSession.mockResolvedValue(signedOut);
+		await router.push("/sign-in");
+		const wrapper = mountApp();
+		await flushPromises();
+
+		expect(followUps.refresh).not.toHaveBeenCalled();
+
+		auth.getSession.mockResolvedValue(signedIn);
+		await router.push("/clients");
+		await flushPromises();
+
+		expect(followUps.refresh).toHaveBeenCalledTimes(1);
+		expect(badges(wrapper)).toEqual([]);
 	});
 });
