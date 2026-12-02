@@ -50,19 +50,19 @@ How to read this file:
 
 ## Wave 4: things that edit Project detail (one at a time)
 
-- [ ] Archiving: Archive project (inline confirm) on Project detail, Archive client on the selected-client panel (only when the client has no active projects, otherwise the explanatory line), and the same for translators with no active allocations. Archived records leave lists and pickers and return under the Archived filter. No delete button. Match the archive lines on ProjectP1 and ClientsP1.
-- [ ] Allocations: assign translators and reviewers to projects, and the two-week allocation timeline on the Translators page with dashed proposed bars. Match the Allocation section of ResourcesP1.
-- [ ] Feedback log on Project detail: filters All, Open and Applied, the add row (text, source Reviewer or Client, Log), and entries with version, tag and status. Needs-attention shows the open count, and the sidebar and phone chips gain a Feedback log link. Match the Feedback log section of ProjectP1.
+- [x] Archiving: Archive project (inline confirm) on Project detail, Archive client on the selected-client panel (only when the client has no active projects, otherwise the explanatory line), and the same for translators with no active allocations. Archived records leave lists and pickers and return under the Archived filter. No delete button. Match the archive lines on ProjectP1 and ClientsP1. → 017-archiving
+- [x] Allocations: assign translators and reviewers to projects, and the two-week allocation timeline on the Translators page with dashed proposed bars. Match the Allocation section of ResourcesP1. → 018-allocations
+- [x] Feedback log on Project detail: filters All, Open and Applied, the add row (text, source Reviewer or Client, Log), and entries with version, tag and status. Needs-attention shows the open count, and the sidebar and phone chips gain a Feedback log link. Match the Feedback log section of ProjectP1. → 019-feedback-log
 
 ## Wave 5: Overview and follow-ups (serial)
 
-- [ ] Overview, part 1: greeting, Projects at a glance (five stage columns, scrolling sideways on phones), Who is on what, and the first-run checklist that disappears once a client, a translator and a project exist. Match MainP1 and MainFirstRun, without the Needs-you list.
-- [ ] Needs you: follow-up items created by the follow-up due rule in docs/design-handoff.md (waiting on the client longer than the Follow-ups setting, default 5 days; three situations, three reminder texts), each with a prepared email (mailto with subject and body from the Settings template, Copy text), the opened state and Mark as sent (which restarts the clock), stored in the database so they survive a reload, the empty message, and the count badge in the sidebar and tab bar. Match the Needs you section of MainP1.
-- [ ] Export all data: Excel and zipped CSV, one sheet per area (clients, projects, translators, allocations, feedback, follow-ups, settings), from the Your data section of Settings. Match SettingsP1.
+- [x] Overview, part 1: greeting, Projects at a glance (five stage columns, scrolling sideways on phones), Who is on what, and the first-run checklist that disappears once a client, a translator and a project exist. Match MainP1 and MainFirstRun, without the Needs-you list. → 020-overview-part-1
+- [x] Needs you: follow-up items created by the follow-up due rule in docs/design-handoff.md (waiting on the client longer than the Follow-ups setting, default 5 days; three situations, three reminder texts), each with a prepared email (mailto with subject and body from the Settings template, Copy text), the opened state and Mark as sent (which restarts the clock), stored in the database so they survive a reload, the empty message, and the count badge in the sidebar and tab bar. Match the Needs you section of MainP1. → 021-needs-you
+- [x] Export all data: Excel and zipped CSV, one sheet per area (clients, projects, translators, allocations, feedback, follow-ups, settings), from the Your data section of Settings. Match SettingsP1. → 022-export-data
 
 ## Wave 6: polish
 
-- [ ] Empty and error states for every page and form, using the patterns on StatesP1, then a responsive pass at 1360 px and 390 px across all pages. Phone wireframes exist only for some pages, so derive the others from the desktop screen and the responsive rules.
+- [x] Empty and error states for every page and form, using the patterns on StatesP1, then a responsive pass at 1360 px and 390 px across all pages. Phone wireframes exist only for some pages, so derive the others from the desktop screen and the responsive rules. → 023-empty-error-states
 
 ## Human tasks (not for the factory)
 
